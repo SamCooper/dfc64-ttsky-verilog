@@ -8,6 +8,7 @@ module latch (
     output reg tc
 );
     always @(posedge clk or negedge rst_n) begin
+        tc <= 0;
         if (!rst_n) begin
             address <= 0;
             tc <= 0;

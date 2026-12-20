@@ -28,3 +28,6 @@ test/irq_results.json
 test/irq_tests/quick/
 fpga/build
 fpga/img
+fpga/sim/sim.vvp
+fpga/good.txt
+fpga/report.txt

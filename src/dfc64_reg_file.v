@@ -79,7 +79,7 @@ module dfc64_reg_file (
             if (dec_sp) begin
                 rf[REG_SP[2:0]] <= rf[REG_SP[2:0]] - 1;
             end
-            if (rst_n && rd[3] == 0) begin
+            if (rd[3] == 0) begin
                 `ifdef SIM
                     $display("%0t REG set %b %h!", $realtime, rd, wdata);
                 `endif

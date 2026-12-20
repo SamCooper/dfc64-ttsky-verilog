@@ -1,17 +1,18 @@
 `default_nettype none
 
-module dfc64_fpga_full_harness (
+module dfc64_fpga_full_harness #(
+  parameter DIV_MAX = 25'd499_999
+) (
     input sys_clk,          // clk input
     input sys_rst_n,        // reset input
     output uart_tx,
     input uart_rx,
-    output reg [5:0] led    // 6 LEDS pin
+    output wire [5:0] led    // 6 LEDS pin
 );
-    reg [23:0] counter;
-
-    reg       clk;
+    wire clk;
+    reg  clk_div = 1'b0;   // was: reg clk
     reg       rst_n;
-    reg [7:0] ui_in;
+    reg [7:0] ui_in = 8'b11111111;
     reg [7:0] uo_out;
     reg [7:0] uio_in;
     reg [7:0] uio_out;
@@ -33,26 +34,40 @@ module dfc64_fpga_full_harness (
     assign ahe_set_n = uo_out[1]; // LOAD_H_n  -> PE_n of the upper counters
     assign ale_set_n = uo_out[0]; // LOAD_L_n  -> PE_n of the lower counters
 
-    assign led = uo_out[5:0];
+    localparam TICKS_PER_CLOCK_ZERO = 25'd0;
+    
+    reg [24:0] counter;
 
-    uart_loopback uart(
-        .clk(sys_clk),
-        .uart_tx(uart_tx),
-        .uart_rx(uart_rx)
-    );
-    // The pins match the inputs of the off-chip 74HC163s and the memory (active-low where
-    // the chip pin is active-low); inside the CPU every strobe is active-high.
-    // assign uo_out = {2'b0,
-    //                  ~zp_clr_set,   // [5] ZP_CLR_n  -> SR_n of the upper counters
-    //                  ~mre_set,      // [4] MEM_OE_n  -> memory OE_n
-    //                  ~mwe_set,      // [3] MEM_WE_n  -> memory WE_n
-    //                  ai_set,        // [2] ADDR_INC  -> CEP of the counters (active-high)
-    //                  ~ahe_set,      // [1] LOAD_H_n  -> PE_n of the upper counters
-    //                  ~ale_set};     // [0] LOAD_L_n  -> PE_n of the lower counters
+    //BUFG cpu_clk_buf (.I(clk_div), .O(clk));
+
+    initial begin
+        counter = TICKS_PER_CLOCK_ZERO;
+        clk_div = 0;
+        rst_n = 0;
+    end
+
+    always @(posedge sys_clk) begin
+        if (!sys_rst_n) begin
+            rst_n <= 0;
+        end else begin
+            rst_n <= 1;
+        end
+
+        if (counter < DIV_MAX)
+            counter <= counter + 1'b1;
+        else begin
+            counter <= TICKS_PER_CLOCK_ZERO;
+            clk_div <= ~clk_div;
+        end
+    end
+
+    assign clk = clk_div;
+    assign led[0] = clk;
+    assign led[1] = sys_rst_n;
 
     latch ale (
         .clk(clk),
-        .rst_n(sys_rst_n),
+        .rst_n(rst_n),
         .load_n(ale_set_n),
         .inc(ai_set),
         .value_in(uio_out),
@@ -70,13 +85,38 @@ module dfc64_fpga_full_harness (
         .tc()
     );
 
+    wire [7:0] ram_out;
+    wire [7:0] rom_out;
+    wire [7:0] mimo_out;
+
+    assign uio_in = addr[15] == 1'b1 ? rom_out : (addr[14] == 1'b1 ? mimo_out : ram_out);
+
     ram system_ram (
         .clk(clk),
         .mem_read_n(mre_set_n),
         .mem_write_n(mwe_set_n),
-        .address(addr[14:0]),
+        .address(addr),
         .value_in(uio_out),
-        .value_out(uio_in)
+        .value_out(ram_out)
+    );
+
+    rom system_rom (
+        .clk(clk),
+        .mem_read_n(mre_set_n),
+        .address(addr),
+        .value_out(rom_out)
+    );
+
+    mmio mmio_uart(
+        .sys_clk(sys_clk),
+        .uart_tx(uart_tx),
+        .uart_rx(uart_rx),
+        .clk(clk),
+        .mem_read_n(mre_set_n),
+        .mem_write_n(mwe_set_n),
+        .address(addr),
+        .value_in(uio_out),
+        .value_out(mimo_out)
     );
 
     tt_um_samcooper_dfc64 user_project (
@@ -89,25 +129,5 @@ module dfc64_fpga_full_harness (
       .clk(clk),
       .rst_n(rst_n)
   );
-
-    initial begin
-        clk = 0;
-        rst_n = 0;
-    end
-
-    always @(posedge sys_clk or negedge sys_rst_n) begin
-        if (!sys_rst_n) begin
-            counter <= 24'd0;
-            clk <= 0;
-            rst_n <= 0;
-        end
-        else if (counter < 24'd1349_9999)       // 0.5s delay
-            counter <= counter + 1'b1;
-        else begin
-            counter <= 24'd0;
-            clk <= ~clk;
-            rst_n <= 1;
-        end
-    end
 
 endmodule
