@@ -1,7 +1,7 @@
 `default_nettype none
 
 module dfc64_fpga_full_harness #(
-  parameter DIV_MAX = 25'd499_999
+  parameter DIV_MAX = 25'd54
 ) (
     input sys_clk,          // clk input
     input sys_rst_n,        // reset input
@@ -69,9 +69,8 @@ module dfc64_fpga_full_harness #(
         end
     end
 
-    assign led[0] = clk_div;
-    assign led[1] = sys_rst_n;
-    assign led[5:2] = 4'b1111;
+    assign led[0] = sys_rst_n;
+    assign led[5:1] = 5'b11111;
 
     latch ale (
         .clk(clk),
