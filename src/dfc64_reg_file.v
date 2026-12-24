@@ -73,6 +73,8 @@ module dfc64_reg_file (
     always @ (posedge clk) begin
         if (!rst_n) begin
             rf[REG_IR[2:0]] <= OP_JMP_ABS;
+            rf[REG_IR_L[2:0]] <= 8'hFC;
+            rf[REG_IR_H[2:0]] <= 8'hFF;
             rf[REG_SP[2:0]] <= 8'hFF;
         end
         else begin
