@@ -11,8 +11,8 @@ module tb;
 
   dfc64_fpga_full_harness #(.DIV_MAX(3)) dut (
     .sys_clk   (sys_clk),
-    .sys_rst_n (sys_rst_n)
-    // add your UART RX pin here, tied to 1'b1 (idle)
+    .sys_rst_n (sys_rst_n),
+    .uart_rx   (1'b1)                       // idle
   );
 
   initial begin

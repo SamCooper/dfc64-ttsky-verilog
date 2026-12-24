@@ -11,7 +11,6 @@ module dfc64_fpga_full_harness #(
 );
     wire clk;
     reg  clk_div = 1'b0;   // was: reg clk
-    reg       rst_n;
     reg [7:0] ui_in = 8'b11111111;
     reg [7:0] uo_out;
     reg [7:0] uio_in;
@@ -38,21 +37,30 @@ module dfc64_fpga_full_harness #(
     
     reg [24:0] counter;
 
-    //BUFG cpu_clk_buf (.I(clk_div), .O(clk));
+    // Dedicated register: nothing else may use clk_pre
+    reg clk_pre = 1'b0;
+    always @(posedge sys_clk) begin
+        clk_pre <= clk_div;
+    end
+    BUFG cpu_clk_buf (.I(clk_pre), .O(clk));
+
+    // Hold reset for the first few CPU clocks, release on the falling edge
+    reg [2:0] rst_sync = 3'b000;
+    always @(negedge clk or negedge sys_rst_n) begin
+        if (!sys_rst_n) begin
+            rst_sync <= 3'b000;
+        end else begin
+            rst_sync <= {rst_sync[1:0], 1'b1};
+        end
+    end
+    wire rst_n = rst_sync[2];
 
     initial begin
         counter = TICKS_PER_CLOCK_ZERO;
         clk_div = 0;
-        rst_n = 0;
     end
 
     always @(posedge sys_clk) begin
-        if (!sys_rst_n) begin
-            rst_n <= 0;
-        end else begin
-            rst_n <= 1;
-        end
-
         if (counter < DIV_MAX)
             counter <= counter + 1'b1;
         else begin
@@ -61,9 +69,9 @@ module dfc64_fpga_full_harness #(
         end
     end
 
-    assign clk = clk_div;
-    assign led[0] = clk;
+    assign led[0] = clk_div;
     assign led[1] = sys_rst_n;
+    assign led[5:2] = 4'b1111;
 
     latch ale (
         .clk(clk),

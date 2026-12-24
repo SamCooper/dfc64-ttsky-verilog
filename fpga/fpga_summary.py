@@ -93,6 +93,12 @@ def parse(lines):
             path = None
             continue
 
+        # Latches come first: newer Yosys versions print them as warnings.
+        m = re.search(r"(?<!No )[Ll]atch inferred for signal [`'](.+?)'", s)
+        if m:
+            r["latches"].append(m.group(1).replace("\\", ""))
+            continue
+
         # Warnings (ignore the closing "Warnings: 18 unique messages" line).
         if re.search(r"\bWarning: ", s):
             if any(re.search(p, s) for p in NOISE):
@@ -105,9 +111,6 @@ def parse(lines):
             continue
 
         # Yosys structural checks.
-        m = re.search(r"(?<!No )[Ll]atch inferred for signal [`'](.+?)'", s)
-        if m:
-            r["latches"].append(m.group(1).replace("\\", ""))
         m = re.match(r"Found (\d+) SCCs\.", s)
         if m:
             r["loops"] = max(r["loops"], int(m.group(1)))
@@ -139,6 +142,9 @@ def parse(lines):
         m = re.match(r"Info:\s+'(.+?)' (?:net )?(?:was|is) routed (?:using )?(.+?)\.?$", s)
         if m:
             r["routed"][m.group(1)] = m.group(2)
+        m = re.match(r"Info:\s+'(.+?)' net was routed\.$", s)
+        if m:  # nextpnr words it this way for a net that goes through a BUFG
+            r["routed"][m.group(1)] = "a clock buffer (BUFG)"
         if "Program finished normally" in s:
             r["finished"] = True
     return r
@@ -194,7 +200,7 @@ def show(r, board_mhz):
         if how is None:
             route, bad = "NOT on global routing", r["globals"]
         else:
-            route, bad = "routed using " + how, "global resources only" not in how
+            route, bad = "routed using " + how, not ("global resources only" in how or "BUFG" in how)
         status = "FAIL" if not c["ok"] else "CHECK" if bad else "OK"
         det = ["%.1f MHz achieved, checked against %.1f MHz" % (c["mhz"], c["target"]), route]
         if bad:

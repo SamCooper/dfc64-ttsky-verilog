@@ -42,11 +42,15 @@ module mmio (
         .data_out(recv_in)
     );
 
-    wire ram_write_n = ~((~(clk && clk)) && (~(mem_write_n && mem_write_n)));
+    wire ram_write_n = mem_write_n;
 
     always @(posedge clk) begin
         trans_en <= 1;
         recv_clr <= 0;
+
+        if (!mem_read_n && address == 16'h7F02) begin
+            recv_flag <= 0;
+        end
 
         if (recv_en == 1) begin
             recv_reg <= recv_in;
@@ -76,6 +80,7 @@ module mmio (
     wire mimo_out = !mem_read_n && address[15:14] == 2'b01;
 
     always @(*) begin
+        value_out = 8'h00;
         if (mimo_out) begin
         case (address)
             16'h7F01: value_out = (tx_busy == 0 ? 8'h00 : 8'h01);
