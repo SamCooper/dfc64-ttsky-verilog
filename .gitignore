@@ -31,3 +31,5 @@ fpga/img
 fpga/sim/sim.vvp
 fpga/good.txt
 fpga/report.txt
+SupportBoard/DFC64_Support-backups
+
