@@ -2,18 +2,21 @@
 
 <!-- include: sections/overview.md -->
 
-<!-- include: sections/memory-map.md -->
+<!-- include: sections/architecture.md -->
+
+<!-- include: sections/bus.md -->
 
 <!-- include: sections/pinout.md -->
+
+<!-- include: sections/memory-map.md -->
 
 ## How to test
 
 <!-- include: sections/how-to-test.md -->
 
-### Verification strategy
-
-<!-- include: sections/verification.md -->
+In simulation, `make -C test` runs the cocotb suite. It drives only the Tiny Tapeout pins, so the same
+tests run against the RTL and the gate-level netlist.
 
 ## External hardware
 
-<!-- include: sections/external-ics.md -->
+<!-- include: sections/external-hardware.md -->

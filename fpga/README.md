@@ -1,0 +1,78 @@
+# FPGA board (Tang Nano 9K)
+
+A Sipeed Tang Nano 9K (Gowin GW1NR-9) is used in two ways over the life of the project:
+
+1. **Test image (now).** The FPGA runs the DFC64 CPU itself, together with models of all the support
+   hardware, so it replaces the chip and the support board. This tests the CPU on real hardware before
+   the ASIC is fabricated. The rest of this page describes this image.
+2. **I/O and video board (planned).** Once the support PCB exists, the FPGA becomes a peripheral on the
+   real chip's bus: memory-mapped I/O for a PS/2 keyboard, and a memory-mapped video interface that uses
+   the Tang Nano's onboard RGB LCD interface to drive a 5-inch colour LCD. It will fill the I/O block
+   (`$6000`–`$7FFF`) and video RAM block (`$8000`–`$BFFF`) of the
+   [support board memory map](../docs/support-board.md#address-decoder-74hc138-and-74hc08).
+
+## Test image
+
+The CPU is the unmodified Verilog from `../src/`. Everything that would be on the support board is
+modelled in the FPGA around it:
+
+| File | Role |
+|:--|:--|
+| `dfc64_fpga_full_harness.v` | Top level: clock divider, reset, address counters, memory decode, and the CPU (`tt_um_samcooper_dfc64`) |
+| `latch.v` | 74HC163-style address counter pair, loaded by `LOAD_L_n`/`LOAD_H_n`, stepped by `ADDR_INC`, cleared by `ZP_CLR_n` |
+| `ram.v`, `rom.v` | 16 KB RAM and 32 KB ROM (the ROM is loaded from `build/rom.hex`) |
+| `mmio.v` | Memory-mapped UART registers |
+| `uart.v`, `transmitter.v`, `receiver.v`, `baudrate.v` | 115200-baud UART on the 27 MHz board clock |
+| `full_harness.cst` | Pin constraints |
+
+The CPU clock is divided down from the 27 MHz board clock (`DIV_MAX` in the harness; the default gives
+about 245 kHz). Reset is held for a few CPU clocks after the board's reset button is released.
+LED 0 shows the reset button.
+
+### Memory map
+
+This map differs from the [support board's](../docs/support-board.md): it decodes only A15 and A14.
+
+| Address range | Device |
+|:--|:--|
+| `$0000`–`$3FFF` | RAM (16 KB) |
+| `$4000`–`$7FFF` | I/O (UART registers at `$7F00`–`$7F03`) |
+| `$8000`–`$FFFF` | ROM (32 KB), including the vectors |
+
+| Register | Access | Meaning |
+|:--|:--|:--|
+| `$7F00` | write | Send a byte |
+| `$7F01` | read | Bit 7 set while still sending; `$00` when ready |
+| `$7F02` | read | Received byte; reading it frees the receive buffer |
+| `$7F03` | read | `$00` when a byte is waiting; bit 7 set when there is nothing |
+
+### Building and running
+
+```sh
+source ../env.sh
+./build.sh programs/hello.asm    # assemble into the ROM, synthesise, place and route, pack
+./upload.sh                      # program the board with openFPGALoader (uses sudo)
+./monitor.sh                     # serial terminal at 115200 baud on /dev/ttyUSB1
+```
+
+`build.sh` uses `programs/uart_a.asm` when no program is given. A program must end with the three
+vectors at `$FFFA`. `make_rom.sh` assembles it and works out where it starts from its size, so it
+can start anywhere from `$8000` up. The assembler listing goes to `build/rom.lst`.
+
+`python3 fpga_summary.py report.txt` summarises a Yosys/nextpnr build log, and can compare it with a
+saved good build (`--save`, `--compare`).
+
+### Programs
+
+| Program | Does |
+|:--|:--|
+| `programs/uart_a.asm` | Sends `a` forever: the simplest check that the CPU and UART run |
+| `programs/hello.asm` | Sends a line of text once |
+| `programs/echo.asm` | Echoes every character it receives |
+| `programs/wozmon.asm` | The Woz Monitor (Apple 1), adapted to the UART registers: examine, deposit and run memory from a serial terminal |
+
+### Simulation
+
+`sim/tb.v` simulates the whole harness with Icarus Verilog, using a fast clock divider and a stand-in
+for the Gowin `BUFG` primitive. It runs for 1 ms and writes `sim.fst`, with the CPU registers added
+to the dump.

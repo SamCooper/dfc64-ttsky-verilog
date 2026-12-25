@@ -2,121 +2,227 @@
 
 # DFC64: DIY Fabricated Computer 64
 
-## Project Architecture and Technical Choices
-
 ![DFC64 logo](docs/logo.svg "DFC64")
 
-This project implements a 6502 instruction level compatible 8-bit CPU featuring a 16-bit address space and an 8-bit data bus, heavily relying on external off-chip decoding to fit within the physical I/O constraints of a single ASIC tile.
-The CPU uses the IO pins of the Tiny Tapeout footprint as follows:
+DFC64 is an 8-bit CPU that runs the NMOS 6502 instruction set, built as an ASIC for
+[Tiny Tapeout](https://tinytapeout.com) on the SkyWater Sky130 process. It is hand-written
+Verilog, verified with a cocotb test suite that runs real 6502 programs.
 
-* 8 input pins
-  * These are used to control aspects of the CPU such as reset, NMIs, halts, etc
-* 8 output pins
-  * These are used by the CPU to signal reading and writing of address and data words to the support ICs
-* 8 bidirectional pins
-  * This forms the data bus of the CPU and is used for all inputs and outs including both hi and low bytes of addresses as well as any data words in and out
+A 6502 needs a 16-bit address bus and an 8-bit data bus, 24 signals in all. A Tiny Tapeout tile
+has 8 inputs, 8 outputs and 8 bidirectional pins, so DFC64 time-multiplexes both buses onto the
+8 bidirectional pins. The address is held off-chip in a cheap set of 74HC163 counters, which can also
+step to the next address in a single clock, so code and operands are read without sending the
+address again.
 
-**Not supported:** decimal (BCD) mode. `SED` and `CLD` set and clear the D flag, and the flag is saved and restored by `PHP`/`PLP`/`BRK`/`RTI`, but `ADC` and `SBC` ignore it and always do binary arithmetic. There are no decimal-mode tests.
+**At a glance**
 
-**Core Toolchain and Design Decisions**
-*   **Design Entry (H. Neemann's Digital):** To balance visual schematic capture with hierarchical organization, the core logic and Finite State Machines (FSM) will be designed manually in *Digital*. This allows for drag-and-drop logic gate placement while automatically exporting standard, synthesizable Verilog for the ASIC toolchain.
-*   **Test-Driven Development (Claude Code):** Development will follow a strict BDD (Behavior-Driven Development) methodology. Claude Code will act as an automated test engineer, generating Python-based hardware mocks and test vectors based on plain-language specifications before the hardware is drawn.
-*   **Assembly Verification (vasm6502):** To verify the 6502 instruction set, standard assembly files will be compiled using `vasm`. The resulting binaries will be injected into the simulated ROM to verify full software execution against the hardware.
-*   **I/O Strategy (Time-Multiplexed Bus):** Because Tiny Tapeout provides limited I/O (8 bidirectional, 8 inputs, 8 outputs), the ASIC will output a multiplexed 16-bit address over two clock cycles using the bidirectional pins.
-*   **External PCB Decoding:** 
-    * The multiplexed signals will be captured by two external 8-bit latches. It is TBD on how this will be built currently as it will use an enhancement that allows the stored 16-bit address to increment in a single cycle.
-    * A 74HC138 3-to-8 line decoder on the PCB will manage the physical memory map, dividing the 64KB space into discrete blocks for System RAM, Video RAM (framebuffer), I/O peripherals, and ROM.
----
+* All 151 official NMOS 6502 opcodes in all 13 addressing modes, with the NMOS
+  `JMP ($xxFF)` page-wrap bug fixed: the pointer's high byte is read from the next page.
+* `IRQ_n` (level-sensitive, masked by I) and `NMI_n` (edge-triggered) inputs, plus `BRK`/`RTI`, with
+  the standard vectors at `$FFFA`–`$FFFF`.
+* 64 KB address space over a multiplexed bus: low address, high address, then data on `uio[7:0]`.
+* Microcoded control unit: 4 to 21 clocks per instruction (see
+  [opcode coverage](docs/opcode-coverage.md) for each opcode's count).
+* Not cycle-compatible with a 6502: programs run correctly, but timing loops must be re-tuned.
 
-## Memory Architecture and Physical Layout
+**Not supported:** decimal (BCD) mode. `SED` and `CLD` set and clear the D flag, and `PHP`/`PLP`/`BRK`/`RTI`
+save and restore it, but `ADC` and `SBC` ignore it and always do binary arithmetic. The undocumented
+("illegal") 6502 opcodes aren't implemented, and what they do is undefined.
 
-To support a full 64KB address space within the pin constraints of a standard Tiny Tapeout tile, the DFC64 utilizes a time-multiplexed bus paired with external PCB-level decoding. This splits the architecture into a strict logical memory map for the 6502 CPU and a coordinated physical layout of support ICs on the host board.
+## Status
 
-### Logical Memory Map
+| Area | State |
+|:--|:--|
+| Instruction set | Done: all 151 official opcodes pass in RTL simulation |
+| Interrupts | Done: IRQ, NMI, BRK and RTI |
+| FPGA test image | Working: runs the Woz Monitor over the UART |
+| FPGA I/O and video board | Planned: PS/2 keyboard and 5-inch colour LCD, after the support board |
+| Hardening | In progress: the design is temporarily set to 1×2 tiles while hardening is worked through |
+| Gate-level simulation | To do: run the full suite against the hardened netlist |
+| Support board | Planned: schematic and PCB to follow |
+| Submission | To do |
 
-The 64KB address space is divided into eight discrete 8KB chunks using a 74HC138 3-to-8 line decoder reading the top three address bits (`A13`, `A14`, `A15`). Because 6502 architecture requires RAM at the bottom (for Zero Page and Stack) and ROM at the top (for reset vectors), the blocks are allocated as follows:
+## How it works
 
-| Address Range | Size | Hardware Target | Decoder Output | Description |
-| :--- | :--- | :--- | :--- | :--- |
-| `0xC000 - 0xFFFF` | 16KB | ROM | `Y6`, `Y7` (ANDed) | Boot ROM. Contains reset vectors at `0xFFFC/D`. |
-| `0x8000 - 0xBFFF` | 16KB | Video RAM | `Y4`, `Y5` (ANDed) | Graphical framebuffer memory for display output. |
-| `0x6000 - 0x7FFF` | 8KB | I/O Peripherals | `Y3` | Memory-mapped I/O (UART, Timers, SPI). Can be subdivided via ASIC pins or cascaded decoders. |
-| `0x0000 - 0x5FFF` | 24KB | System RAM | `Y0`, `Y1`, `Y2` (ANDed) | General memory. Includes Zero Page (`0x0000-0x00FF`) and Hardware Stack (`0x0100-0x01FF`). |
+### Inside the CPU
 
-### Physical Setup and PCB Routing
+All logic is clocked on the rising edge of `clk`. Internally the CPU is a single 8-bit datapath
+driven by a microcoded control unit:
 
-The ASIC interfaces with external memory through a shared 8-bit bidirectional bus and dedicated control lines. The physical PCB requires some primary support logic chips alongside the actual RAM/ROM chips.
+| Block | Source | Role |
+|:--|:--|:--|
+| Top level | `dfc64_cpu.v` | The `tt_um_samcooper_dfc64` module: wires the blocks together and maps them to the Tiny Tapeout pins (strobes are active-high inside, inverted to the external chips' polarity at the pins). |
+| Control unit | `dfc64_control_unit.v` | Microcode ROM and sequencer. Each micro-instruction takes one clock and selects the registers, ALU operation, flag updates and bus strobe for that clock. |
+| Register file | `dfc64_reg_file.v` | A, X, Y and SP, plus the 24-bit instruction register (opcode and up to two operand bytes). |
+| ALU | `dfc64_alu.v` | Arithmetic, logic, shifts, rotates, increments and compares. Every value written to a register or to the bus passes through it. |
+| Status register | `dfc64_sr.v` | The N V – B D I Z C flags. |
+| Program counter | `dfc64_program_counter.v` | 16-bit PC with increment, branch and jump logic. |
+| Data path | `dfc64_data_path.v` | Drives `uio[7:0]` and its output enables, and turns register writes to the address counters into `LOAD_L_n`/`LOAD_H_n`. |
+| Interrupts | `dfc64_interrupt_controller.v` | Synchronises `NMI_n` and detects its falling edge. `IRQ_n` is synchronised in the control unit. |
+| Opcode table | `dfc64_opcodes.v` | Opcode constants shared by the control unit. |
 
-Instead of basic transparent latches, the PCB utilizes fully synchronous presettable counters (74HC163s). This allows the ASIC to perform 1-cycle burst sequential reads (by pulsing an increment pin). 1-cycle Zero Page fetches are possible by clearing the upper address hardware synchronously (through the upper counters' `SR_n` pins). The ASIC and the PCB logic share a single external free-running clock, ensuring perfect cycle synchronization.
+`dfc64_control_unit.v` is generated, not written by hand. `src/gen_control_unit.py` builds it from
+fixed Verilog fragments (`src/fragments/`) and a JSON list of the micro-instructions of every opcode
+(`src/opcode_stages.json`). It also writes `src/opcode_cycles.json`, the clock count of every opcode.
 
-**ASIC Pin Assignments**
-*   **System Clock (`clk`):** Driven by the external PCB oscillator.
-*   **Bidirectional (`uio[7:0]`):** The time-multiplexed bus. Sequentially pushes the lower address, upper address, and finally reads/writes data. An enhancement exists where the addresses being read/written are sequential and therefore the address in the latch can be incremented in a single cycle rather than needing to be completely overwritten.
-*   **Outputs (`uo_out[7:0]`):** The synchronized bus control signals. They are wired straight to the 74HC163 counters and the memory, so each pin has the polarity of the chip pin it drives (the CPU logic itself is active-high; the inversion is done at the top level):
-    *   `uo_out[0]` - `LOAD_L_n`: Active-low parallel load for the lower address byte (`PE_n` of the lower counters).
-    *   `uo_out[1]` - `LOAD_H_n`: Active-low parallel load for the upper address byte (`PE_n` of the upper counters).
-    *   `uo_out[2]` - `ADDR_INC`: Active-high count enable to increment the full 16-bit address (`CEP` of all four counters).
-    *   `uo_out[3]` - `MEM_WE_n`: Active-low Memory Write Enable.
-    *   `uo_out[4]` - `MEM_OE_n`: Active-low Memory Output Enable.
-    *   `uo_out[5]` - `ZP_CLR_n`: Active-low synchronous clear for the upper address byte (`SR_n` of the upper counters; Zero Page optimization).
-    *   `uo_out[6:7]` - Unused (Available for future interrupts, NMI, or dedicated Chip Selects).
+### The multiplexed bus
 
-**External Support ICs**
-1.  **Lower Address Counters (2× 74HC163):**
-    *   *Inputs:* Wired to the ASIC's `uio[7:0]` bus.
-    *   *Clock:* Tied to the main external system oscillator.
-    *   *Control:* `PE_n` (Load, active low) driven directly by `LOAD_L_n`. `CEP` (Count enable) driven by `ADDR_INC`. `CET` of the lowest chip tied HIGH; each following chip's `CET` driven by the `TC` of the chip below. `SR_n` (Clear) tied HIGH (disabled). 
-    *   *Outputs:* Drives physical `A0-A7`. The `TC` (Terminal Count) of the top lower chip feeds `CET` of the upper counters, so an increment carries across all four chips and rolls over the full 16 bits.
-2.  **Upper Address Counters (2× 74HC163):**
-    *   *Inputs:* Wired to the ASIC's `uio[7:0]` bus.
-    *   *Clock:* Tied to the main external system oscillator.
-    *   *Control:* `PE_n` driven directly by `LOAD_H_n`. `CEP` driven by `ADDR_INC`. `CET` chained from the `TC` of the chip below. `SR_n` (Clear) driven by `ZP_CLR_n`, allowing instant Zero Page access.
-    *   *Outputs:* Drives physical `A8-A15`. 
-3.  **Address Decoder (1× 74HC138 & 1x 74HC08 AND Gate):**
-    *   *Inputs:* Reads `A13`, `A14`, and `A15` directly from the Upper Address Counters.
-    *   *Outputs:* Asserts one of eight active-low `Y` pins, combined via AND gates to drive the `CS_n` pins on physical memory chips.
-4.  **Memory Chips (3.3V SRAM / EEPROM):**
-    *   *Address Lines:* Driven continuously by the 74HC163 arrays.
-    *   *Data Lines:* Wired back to the ASIC's `uio[7:0]` bus.
-    *   *Control Lines:* `WE_n` and `OE_n` driven directly by `MEM_WE_n` and `MEM_OE_n`. `CS_n` driven by the 74HC138 logic.
+Every memory access is built from one-clock bus operations. The CPU sets the strobes on
+`uo_out[5:0]` (and drives `uio[7:0]` where needed) just after a rising edge of `clk` and holds them
+for the whole clock. The 74HC163 counters act on them at the next rising edge.
 
----
+| Operation | Strobe asserted | `uio[7:0]` | Effect at the next rising edge |
+|:--|:--|:--|:--|
+| Load low address | `LOAD_L_n` low | CPU drives A7–A0 | Low counters load A7–A0 |
+| Load high address | `LOAD_H_n` low | CPU drives A15–A8 | High counters load A15–A8 |
+| Zero-page address | `LOAD_L_n` and `ZP_CLR_n` low | CPU drives A7–A0 | Low counters load, high counters clear to `$00` |
+| Next address | `ADDR_INC` high | Not driven | 16-bit address increments (carry runs through all four counters) |
+| Read | `MEM_OE_n` low | Memory drives D7–D0 | CPU captures the byte |
+| Write | `MEM_WE_n` low | CPU drives D7–D0 | Memory stores the byte when `WE_n` rises |
 
-## Verification and Testing Strategy
+The CPU drives `uio[7:0]` (`uio_oe` = `0xFF`) only during address loads and writes. At all other
+times the pins are inputs.
 
-Relying solely on behavioral simulation leaves the project vulnerable to physical timing failures. The verification pipeline orchestrated by Claude Code will progress through six escalating steps of strictness.
+An instruction fetch shows how these operations combine. `LDA $1234` (`AD 34 12`) takes 10 clocks:
 
-*   **Step 1. Behavioral Mocking and Simulation (Cocotb & Python)**
-    *   *Approach:* Claude Code will generate asynchronous Python coroutines simulating the external latches, the 74HC138 decoder, and the physical SRAM/ROM/IO chips.
-    *   *Goal:* Verify the logical timing of the multiplexed bus FSM and ensure the ASIC correctly executes multi-cycle read/write transactions against the mocked memory map.
-*   **Step 2. ISA Compliance Testing (Software-in-the-Loop)**
-    *   *Approach:* Small 6502 assembly files are written for every opcode and addressing mode. These are compiled via `vasm`, loaded into the Cocotb Python ROM mock at `0xC000`, and executed by the simulated Verilog ASIC.
-    *   *Goal:* Assert that the CPU's internal registers, ALU operations, and final memory writes match the exact expected behavior of a real 6502 processor executing the same code.
-*   **Step 3. Static Linting (Verilator)**
-    *   *Approach:* The Verilog exported from *Digital* is processed via Verilator (`--lint-only`).
-    *   *Goal:* Catch floating nets, width mismatches, and accidentally inferred latches.
-*   **Step 4. Formal Verification (SymbiYosys)**
-    *   *Approach:* Claude Code generates SystemVerilog assertions defining the absolute rules of the multiplexed bus.
-    *   *Goal:* Use mathematical solvers to definitively prove the FSM cannot enter a deadlock or illegal state, regardless of external inputs.
-*   **Step 5. Gate-Level Simulation (GLS)**
-    *   *Approach:* Re-running the original Cocotb BDD suite against the OpenLane-synthesized netlist and SDF (Standard Delay Format) file.
-    *   *Goal:* Prove that the microscopic propagation delays of the physical standard cells do not violate the required setup and hold times of the memory bus.
-*   **Step 6. Hardware Prototyping (iCE40 FPGA)**
-    *   *Approach:* Synthesizing the *Digital*-exported Verilog through Project IceStorm and flashing it to a Lattice iCE40 FPGA.
-    *   *Goal:* Interface the physical FPGA with a breadboard containing the actual latches and SRAM to validate real-world electrical timing before ASIC fabrication.
+| Clock | Operation | `uio[7:0]` |
+|:--:|:--|:--|
+| 1 | Load low address | PCL |
+| 2 | Load high address | PCH |
+| 3 | Read | `$AD` (opcode) |
+| 4 | Next address | |
+| 5 | Read | `$34` (operand low) |
+| 6 | Next address | |
+| 7 | Read | `$12` (operand high) |
+| 8 | Load low address | `$34` |
+| 9 | Load high address | `$12` |
+| 10 | Read | Data, written to A |
 
----
+A zero-page operand costs one address clock instead of two (`LDA $34` takes 7 clocks). The memory must
+have valid read data on `uio[7:0]` by the end of the read clock, so the address-to-data time of the
+external memory sets the maximum clock rate.
 
-## Implementation and Submission Roadmap
+### Pins
 
-| Phase       | Milestone                        | Execution Steps                                                                                                                                                                                                                                                                                                        | State |
-|:------------|:---------------------------------|:-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|:----|
-| **Phase 1** | **Environment & Infrastructure** | 1. Fork the official `TinyTapeout/ttsky-verilog-template` (Sky130 shuttle) GitHub repository.<br>2. Install OSS CAD Suite (Yosys, nextpnr, Verilator) and H. Neemann's *Digital*.<br>3. Configure Claude Code (`CLAUDE.md`) to output Cocotb Python test scripts directly to the project's `test/` directory.                                                          | Complete |
-| **Phase 2** | **Scope Exploration**            | 1. Generate a markdown document that details all Opcodes for a 6502, including the various addressing modes, <br> 2. Create a ToDo list and ordering of OpCodes and modes to implement through discussion with the user<br> 3. Setup a toolchain to take 6502 ASM files and be able to compile them into 6502 machine code for later verification tests | Complete |
-| **Phase 3** | **Bus Test Generation (TDD)** | 1. Prompt Claude Code to generate the Python mock objects for the latches and SRAM.<br>2. Generate the BDD Given/When/Then test suite checking address latching and data transfer.<br>3. Verify the test suite fails. | Complete |
-| **Phase 4** | **ISA Test Campaign Setup** | 1. Write atomic `.asm` files for targeted 6502 opcodes (e.g., `LDA`, `STA`, `ADC`).<br>2. Write a Python Cocotb script that compiles the `.asm`, loads the binary into the ROM mock, pulses the reset vector, and asserts the final RAM state.<br>3. Verify these higher-level tests fail. | |
-| **Phase 5** | **Logic Design** | 1. Open *Digital* and build the hierarchical FSM and 6502 subset ALU/Registers.<br>2. Export the design as a Verilog module.<br>3. Instantiate the exported Verilog inside the `tt_um_template.v` top-level file. | |
-| **Phase 6** | **Simulation & Hardening** | 1. Run the Cocotb BDD suite (both Bus tests and ISA Assembly tests) against the exported Verilog.<br>2. Generate VCD files and inspect failing transitions in GTKWave.<br>3. Iterate the *Digital* schematic until all ISA compliance tests pass.<br>4. Run SymbiYosys formal proofs to guarantee FSM stability. | |
-| **Phase 7** | **Physical Prototyping** | 1. Write the `pins.pcf` mapping file for the iCE40 FPGA board.<br>2. Breadboard the latches, 74HC138 decoder, and memory chips.<br>3. Flash the FPGA via `iceprog` and run physical logic analyzer tests on the memory bus. | |
-| **Phase 8** | **ASIC Compilation** | 1. Push the final *Digital*-exported Verilog to the GitHub repository.<br>2. Monitor the automated OpenLane GitHub Action as it performs Logic Synthesis, Floorplanning, and Routing.<br>3. Verify Area and Gate Count limits. | |
-| **Phase 9** | **Tapeout Submission** | 1. Review the automated Gate-Level Simulation (GLS) logs to ensure no timing violations occurred during layout.<br>2. Navigate to the Tiny Tapeout portal and paste the GitHub repository URL.<br>3. Finalize pin descriptions, select the target shuttle run, and complete checkout. | |
+Each output pin has the polarity of the external chip pin it drives, so no glue logic is needed.
+
+| Pin | Name | Direction | Connects to |
+|:--|:--|:--|:--|
+| `clk` | Clock | in | The system oscillator, shared with the 74HC163 counters |
+| `rst_n` | Reset | in | Low to reset; on release the CPU fetches the reset vector at `$FFFC/D` |
+| `ui[0]` | `IRQ_n` | in | Interrupt request, active low, level-sensitive, masked by the I flag |
+| `ui[1]` | `NMI_n` | in | Non-maskable interrupt, active low, taken on the falling edge |
+| `ui[7:2]` | – | in | Unused |
+| `uo[0]` | `LOAD_L_n` | out | `PE_n` of the two low address counters (load A7–A0) |
+| `uo[1]` | `LOAD_H_n` | out | `PE_n` of the two high address counters (load A15–A8) |
+| `uo[2]` | `ADDR_INC` | out | `CEP` of all four counters (increment the address), active high |
+| `uo[3]` | `MEM_WE_n` | out | `WE_n` of RAM and writable I/O |
+| `uo[4]` | `MEM_OE_n` | out | `OE_n` of RAM, ROM and I/O |
+| `uo[5]` | `ZP_CLR_n` | out | `SR_n` of the two high address counters (clear A15–A8 for zero page) |
+| `uo[7:6]` | – | out | Unused, driven low |
+| `uio[7:0]` | `AD7`–`AD0` | in/out | Multiplexed bus: A7–A0, then A15–A8, then D7–D0. Wired to the counters' data inputs and the memory data pins |
+
+`IRQ_n` and `NMI_n` pass through a two-flop synchroniser, so they can be driven asynchronously.
+Interrupts are taken between instructions.
+
+## Using the chip
+
+### External hardware
+
+DFC64 needs a small support board, all clocked from the same oscillator as the chip:
+
+* **Address counters, 4× 74HC163.** Two hold A7–A0 and two hold A15–A8. Their data inputs connect
+  to `uio[7:0]`. `LOAD_L_n` and `LOAD_H_n` drive `PE_n` of the low and high pair, `ADDR_INC` drives
+  `CEP` of all four, and `ZP_CLR_n` drives `SR_n` of the high pair (`SR_n` of the low pair is tied high).
+  `CET` of the lowest chip is tied high and each chip's `TC` feeds `CET` of the next, so an increment
+  carries across all 16 bits.
+* **Memory.** RAM at the bottom of memory (zero page and stack), ROM at the top (vectors). The address
+  pins come from the counters, the data pins go to `uio[7:0]`, and `MEM_OE_n`/`MEM_WE_n` drive
+  `OE_n`/`WE_n` directly.
+* **Address decoder.** A 74HC138 on A15–A13 splits memory into 8 KB blocks, with a 74HC08 to merge
+  blocks into larger chip selects. The reference memory map below is one way to allocate them.
+
+The parts must run from the same supply voltage as the Tiny Tapeout I/O.
+
+### Reference memory map
+
+The CPU itself fixes only what any 6502 does: zero page at `$0000`–`$00FF`, the stack at
+`$0100`–`$01FF`, and the vectors at `$FFFA`–`$FFFF`. Everything else is set by the board's address
+decoder. The planned support board divides memory with a 74HC138 on A15–A13:
+
+| Address range | Size | Decoder outputs | Use |
+| :--- | :--- | :--- | :--- |
+| `$0000`–`$5FFF` | 24 KB | `Y0`–`Y2` | System RAM, including zero page and stack |
+| `$6000`–`$7FFF` | 8 KB | `Y3` | Memory-mapped I/O |
+| `$8000`–`$BFFF` | 16 KB | `Y4`–`Y5` | Video RAM (framebuffer) |
+| `$C000`–`$FFFF` | 16 KB | `Y6`–`Y7` | ROM, including the vectors |
+
+On the planned board, the I/O and video RAM blocks are provided by the Tang Nano 9K FPGA board (PS/2
+keyboard and LCD video). The simulation tests use only RAM up to `$BFFF` and ROM from `$C000`. The
+FPGA test image, which stands in for the whole board, uses a simpler map of its own.
+
+### Bringing it up
+
+1. Build the support board described under *External hardware*, or use any memory system that
+   follows the bus protocol above.
+2. Put a 6502 program in ROM, with the reset vector at `$FFFC/D` pointing to it. Code assembled for a
+   real 6502 runs unchanged, unless it uses decimal mode or depends on instruction timing.
+3. Hold `IRQ_n` and `NMI_n` (`ui[0]`, `ui[1]`) high if the program doesn't use interrupts.
+4. Start the clock, pull `rst_n` low for a few clocks, then release it. The CPU reads the reset vector
+   and starts running.
+5. Check the results your program writes to RAM or I/O, or watch `uo[5:0]` and `uio[7:0]` with a
+   logic analyser. Each instruction starts with `LOAD_L_n` then `LOAD_H_n` followed by a read: the
+   two bytes loaded are the PC, and the byte read is the opcode.
+
+The stack pointer isn't set by reset, so start the program with `LDX #$FF` / `TXS`.
+
+## Testing
+
+The tests are written in Python with [cocotb](https://www.cocotb.org) and simulated with Icarus
+Verilog. They drive and observe only the real Tiny Tapeout pins, with Python models of the 74HC163
+counters and the memory on the other side, so the same tests run unchanged against the
+gate-level netlist.
+
+```sh
+source env.sh          # OSS CAD Suite and the Python environment
+make -C test           # regenerate the control unit, then run every suite
+```
+
+| Suite | What it checks |
+|:--|:--|
+| `test_bus.py` | Bus protocol: address loads, reads and writes against the counter and memory models |
+| `test_assembly.py` | One 6502 program per opcode and addressing mode (151 programs). Each is assembled with vasm, run from ROM, and checked against the RAM contents a reference 6502 model produces |
+| `test_interrupts.py` | IRQ and NMI timing, masking, nesting and level/edge behaviour, with the pins driven from markers in the test programs |
+| `test_counters.py` | The 74HC163 model itself (plain pytest, no simulator) |
+
+The latest pass/fail mark for every opcode is in the [opcode coverage report](docs/opcode-coverage.md),
+which updates after each run. [Testing](docs/testing.md) covers running single tests, gate-level
+simulation, writing and regenerating tests, and the reference model.
+
+Lint with `verilator --lint-only -Wall -Wno-DECLFILENAME -Isrc src/*.v`. `tools/harden_checks.sh` runs the
+lint and synthesis checks of the Tiny Tapeout hardening flow locally.
+
+## Supporting work
+
+These support the ASIC; they aren't part of the Tiny Tapeout submission.
+
+* **[FPGA board](fpga/README.md).** A Tang Nano 9K with two roles. Now, a test image runs the
+  unmodified CPU Verilog with the 74HC163 counters, RAM, ROM and a UART modelled around it, so it
+  replaces the chip and the support board. It runs the Woz Monitor over a serial terminal, which shows
+  the CPU working on real hardware before fabrication. Later, once the support board exists, it becomes the board's I/O and video: a PS/2
+  keyboard interface and a memory-mapped video interface driving a 5-inch colour LCD.
+* **[Support board](docs/support-board.md).** The planned PCB that will carry the chip: 74HC163 address
+  counters, a 74HC138 decoder, RAM, ROM and I/O. The design files will be added here when ready.
+* **[Development notes](docs/development.md).** How the design is written and tested, how the control
+  unit is generated, and how this documentation is built.
+
+## Repository layout
+
+| Path | Contents |
+|:--|:--|
+| [`src/`](src) | The CPU: hand-written Verilog, plus the control unit generator and its microcode tables |
+| [`test/`](test) | cocotb suites, the 6502 test programs, and models of the external chips |
+| [`docs/`](docs) | Documentation sources; `README.md` and `docs/info.md` are generated from them |
+| [`fpga/`](fpga) | FPGA prototype on a Tang Nano 9K |
+| [`tools/`](tools) | The vasm assembler and local hardening checks |
+| `info.yaml` | Tiny Tapeout project description: source files, pinout, tile size |

@@ -1,6 +1,6 @@
-"""Update 6502_test_completeness.md from the harness results (asm_results.json).
+"""Update docs/opcode-coverage.md from the harness results (asm_results.json).
 
-Usage: python3 test/tools/update_report.py [results.json] [report.md]
+Usage: python3 test/update_report.py [results.json] [report.md]
 
 - Done cells: [x] = passed, [!] = failed. Rows whose test was not in the results
   keep their current mark (so manual marks such as [~] survive until the test runs).
@@ -17,13 +17,13 @@ Usage: python3 test/tools/update_report.py [results.json] [report.md]
 import json, os, re, sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-REPORT = os.path.join(ROOT, "6502_test_completeness.md")
+REPORT = os.path.join(ROOT, "docs", "opcode-coverage.md")
 RESULTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "asm_results.json")
 CYCLES = os.path.join(ROOT, "src", "opcode_cycles.json")
 CYCLES_COLUMN = 7    # index of the DFC64 Cycles cell when a row is split on "|"
 
 ROW = re.compile(r"^\| \[(.)\] \| \$([0-9A-F]{2}) \| ([^|]+?) \|")
-LINK = re.compile(r"\[[A-Za-z0-9_]+\.asm\]\(test/asm_tests/([A-Za-z0-9_]+)\.asm\)")
+LINK = re.compile(r"\[[A-Za-z0-9_]+\.asm\]\(\.\./test/asm_tests/([A-Za-z0-9_]+)\.asm\)")
 START, END = "<!-- results:start -->", "<!-- results:end -->"
 PROGRESS = "**Progress:**"
 

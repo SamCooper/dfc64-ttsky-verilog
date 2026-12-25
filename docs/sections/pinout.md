@@ -1,17 +1,22 @@
-### Physical Setup and PCB Routing
+### Pins
 
-The ASIC interfaces with external memory through a shared 8-bit bidirectional bus and dedicated control lines. The physical PCB requires some primary support logic chips alongside the actual RAM/ROM chips.
+Each output pin has the polarity of the external chip pin it drives, so no glue logic is needed.
 
-Instead of basic transparent latches, the PCB utilizes fully synchronous presettable counters (74HC163s). This allows the ASIC to perform 1-cycle burst sequential reads (by pulsing an increment pin). 1-cycle Zero Page fetches are possible by clearing the upper address hardware synchronously (through the upper counters' `SR_n` pins). The ASIC and the PCB logic share a single external free-running clock, ensuring perfect cycle synchronization.
+| Pin | Name | Direction | Connects to |
+|:--|:--|:--|:--|
+| `clk` | Clock | in | The system oscillator, shared with the 74HC163 counters |
+| `rst_n` | Reset | in | Low to reset; on release the CPU fetches the reset vector at `$FFFC/D` |
+| `ui[0]` | `IRQ_n` | in | Interrupt request, active low, level-sensitive, masked by the I flag |
+| `ui[1]` | `NMI_n` | in | Non-maskable interrupt, active low, taken on the falling edge |
+| `ui[7:2]` | – | in | Unused |
+| `uo[0]` | `LOAD_L_n` | out | `PE_n` of the two low address counters (load A7–A0) |
+| `uo[1]` | `LOAD_H_n` | out | `PE_n` of the two high address counters (load A15–A8) |
+| `uo[2]` | `ADDR_INC` | out | `CEP` of all four counters (increment the address), active high |
+| `uo[3]` | `MEM_WE_n` | out | `WE_n` of RAM and writable I/O |
+| `uo[4]` | `MEM_OE_n` | out | `OE_n` of RAM, ROM and I/O |
+| `uo[5]` | `ZP_CLR_n` | out | `SR_n` of the two high address counters (clear A15–A8 for zero page) |
+| `uo[7:6]` | – | out | Unused, driven low |
+| `uio[7:0]` | `AD7`–`AD0` | in/out | Multiplexed bus: A7–A0, then A15–A8, then D7–D0. Wired to the counters' data inputs and the memory data pins |
 
-**ASIC Pin Assignments**
-*   **System Clock (`clk`):** Driven by the external PCB oscillator.
-*   **Bidirectional (`uio[7:0]`):** The time-multiplexed bus. Sequentially pushes the lower address, upper address, and finally reads/writes data. An enhancement exists where the addresses being read/written are sequential and therefore the address in the latch can be incremented in a single cycle rather than needing to be completely overwritten.
-*   **Outputs (`uo_out[7:0]`):** The synchronized bus control signals. They are wired straight to the 74HC163 counters and the memory, so each pin has the polarity of the chip pin it drives (the CPU logic itself is active-high; the inversion is done at the top level):
-    *   `uo_out[0]` - `LOAD_L_n`: Active-low parallel load for the lower address byte (`PE_n` of the lower counters).
-    *   `uo_out[1]` - `LOAD_H_n`: Active-low parallel load for the upper address byte (`PE_n` of the upper counters).
-    *   `uo_out[2]` - `ADDR_INC`: Active-high count enable to increment the full 16-bit address (`CEP` of all four counters).
-    *   `uo_out[3]` - `MEM_WE_n`: Active-low Memory Write Enable.
-    *   `uo_out[4]` - `MEM_OE_n`: Active-low Memory Output Enable.
-    *   `uo_out[5]` - `ZP_CLR_n`: Active-low synchronous clear for the upper address byte (`SR_n` of the upper counters; Zero Page optimization).
-    *   `uo_out[6:7]` - Unused (Available for future interrupts, NMI, or dedicated Chip Selects).
+`IRQ_n` and `NMI_n` pass through a two-flop synchroniser, so they can be driven asynchronously.
+Interrupts are taken between instructions.

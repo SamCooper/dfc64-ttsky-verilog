@@ -42,7 +42,7 @@ GETLINE:        LDA #$8D        ; CR.
 BACKSPACE:      DEY             ; Back up text index.
                 BMI GETLINE     ; Beyond start of line, reinitialize.
 NEXTCHAR:       LDA KBDCR       ; Key ready?
-                BNE NEXTCHAR    ; Loop until ready.
+                BPL NEXTCHAR    ; Loop until ready.
                 LDA KBD         ; Load character. B7 should be ‘1’.
                 ORA #$80        ; Set top bit
                 STA IN,Y        ; Add to text buffer.
@@ -142,11 +142,9 @@ PRHEX:          AND #$0F        ; Mask LSD for hex print.
                 CMP #$BA        ; Digit?
                 BCC ECHO        ; Yes, output it.
                 ADC #$06        ; Add offset for letter.
-ECHO:           PHA             ; Push Acc
-ECHO2:          LDA DSPCR       ; Display ready?
-                BNE ECHO2       ; No, wait for display.
-                PLA             ; Get the character back
-                PHA             ;  and keep it saved
+ECHO:           BIT DSPCR       ; Display ready?
+                BMI ECHO        ; No, wait for display.
+                PHA             ; Save original
                 AND #$7F        ; Clear top bit
                 STA DSP         ; Output character.
                 PLA             ; Pop Acc

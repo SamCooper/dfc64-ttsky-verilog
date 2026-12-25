@@ -1,13 +1,26 @@
 ![DFC64 logo](../logo.svg "DFC64")
 
-This project implements a 6502 instruction level compatible 8-bit CPU featuring a 16-bit address space and an 8-bit data bus, heavily relying on external off-chip decoding to fit within the physical I/O constraints of a single ASIC tile.
-The CPU uses the IO pins of the Tiny Tapeout footprint as follows:
+DFC64 is an 8-bit CPU that runs the NMOS 6502 instruction set, built as an ASIC for
+[Tiny Tapeout](https://tinytapeout.com) on the SkyWater Sky130 process. It is hand-written
+Verilog, verified with a cocotb test suite that runs real 6502 programs.
 
-* 8 input pins
-  * These are used to control aspects of the CPU such as reset, NMIs, halts, etc
-* 8 output pins
-  * These are used by the CPU to signal reading and writing of address and data words to the support ICs
-* 8 bidirectional pins
-  * This forms the data bus of the CPU and is used for all inputs and outs including both hi and low bytes of addresses as well as any data words in and out
+A 6502 needs a 16-bit address bus and an 8-bit data bus, 24 signals in all. A Tiny Tapeout tile
+has 8 inputs, 8 outputs and 8 bidirectional pins, so DFC64 time-multiplexes both buses onto the
+8 bidirectional pins. The address is held off-chip in a cheap set of 74HC163 counters, which can also
+step to the next address in a single clock, so code and operands are read without sending the
+address again.
 
-**Not supported:** decimal (BCD) mode. `SED` and `CLD` set and clear the D flag, and the flag is saved and restored by `PHP`/`PLP`/`BRK`/`RTI`, but `ADC` and `SBC` ignore it and always do binary arithmetic. There are no decimal-mode tests.
+**At a glance**
+
+* All 151 official NMOS 6502 opcodes in all 13 addressing modes, with the NMOS
+  `JMP ($xxFF)` page-wrap bug fixed: the pointer's high byte is read from the next page.
+* `IRQ_n` (level-sensitive, masked by I) and `NMI_n` (edge-triggered) inputs, plus `BRK`/`RTI`, with
+  the standard vectors at `$FFFA`–`$FFFF`.
+* 64 KB address space over a multiplexed bus: low address, high address, then data on `uio[7:0]`.
+* Microcoded control unit: 4 to 21 clocks per instruction (see
+  [opcode coverage](../opcode-coverage.md) for each opcode's count).
+* Not cycle-compatible with a 6502: programs run correctly, but timing loops must be re-tuned.
+
+**Not supported:** decimal (BCD) mode. `SED` and `CLD` set and clear the D flag, and `PHP`/`PLP`/`BRK`/`RTI`
+save and restore it, but `ADC` and `SBC` ignore it and always do binary arithmetic. The undocumented
+("illegal") 6502 opcodes aren't implemented, and what they do is undefined.

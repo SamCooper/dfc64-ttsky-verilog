@@ -1,9 +1,9 @@
 """Assembler + NMOS 6502 reference model for the DFC64 test files.
 
-The opcode table (mnemonic, mode, cycles) is read from 6502_test_completeness.md,
+The opcode table (mnemonic, mode, cycles) is read from docs/opcode-coverage.md,
 which was verified against masswerk.at.
 
-Usage: python3 test/tools/sim6502.py [--write-json] [--stamp] test/*.asm
+Usage: python3 test/asm_tests/tools/sim6502.py [--write-json] [--stamp] test/*.asm
   Prints, per test, how many injected faults it detects (exit code 1 if any are missed).
   --write-json  rewrite each .json from the model
   --stamp       add/update the '; Cycles:' and '; Done:' header lines
@@ -16,7 +16,7 @@ a marker when the instruction is first fetched and polls for interrupts after it
 import re, sys, os, json
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPORT = os.path.join(HERE, "..", "..", "..", "6502_test_completeness.md")
+REPORT = os.path.join(HERE, "..", "..", "..", "docs", "opcode-coverage.md")
 RAM_END = 0x8000
 
 MODE_KEY = {"accumulator": "A", "absolute": "abs", "absolute,X": "absX", "absolute,Y": "absY",

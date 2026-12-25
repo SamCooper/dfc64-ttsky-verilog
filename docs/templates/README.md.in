@@ -1,28 +1,39 @@
 # DFC64: DIY Fabricated Computer 64
 
-## Project Architecture and Technical Choices
-
 <!-- include: sections/overview.md -->
 
-<!-- include: sections/toolchain.md -->
----
+## Status
 
-## Memory Architecture and Physical Layout
+<!-- include: sections/status.md -->
 
-<!-- include: sections/memory-map.md -->
+## How it works
+
+<!-- include: sections/architecture.md -->
+
+<!-- include: sections/bus.md -->
 
 <!-- include: sections/pinout.md -->
 
-<!-- include: sections/external-ics.md -->
+## Using the chip
 
----
+### External hardware
 
-## Verification and Testing Strategy
+<!-- include: sections/external-hardware.md -->
 
-<!-- include: sections/verification.md -->
+<!-- include: sections/memory-map.md -->
 
----
+### Bringing it up
 
-## Implementation and Submission Roadmap
+<!-- include: sections/how-to-test.md -->
 
-<!-- include: sections/roadmap.md -->
+## Testing
+
+<!-- include: sections/testing.md -->
+
+## Supporting work
+
+<!-- include: sections/supporting-work.md -->
+
+## Repository layout
+
+<!-- include: sections/repo-layout.md -->

@@ -21,6 +21,7 @@ project:
     - "dfc64_control_unit.v"
     - "dfc64_cpu.v"
     - "dfc64_data_path.v"
+    - "dfc64_interrupt_controller.v"
     - "dfc64_opcodes.v"
     - "dfc64_program_counter.v"
     - "dfc64_reg_file.v"
@@ -32,7 +33,7 @@ pinout:
   # Inputs
   ui[0]: "IRQ_n"
   ui[1]: "NMI_n"
-  ui[2]: "RDY (halt)"
+  ui[2]: ""
   ui[3]: ""
   ui[4]: ""
   ui[5]: ""
