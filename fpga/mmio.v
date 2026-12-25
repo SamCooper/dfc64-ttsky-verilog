@@ -88,17 +88,6 @@ module mmio (
                 trans_out <= value_in;
                 trans_en <= 0;
             end
-        // end else if (!mem_read_n) begin
-        //     if (address == 16'h8001) begin
-        //         value_out <= tx_busy == 0 ? 8'h00 : 8'h01;
-        //     end
-        //     if (address == 16'h8002) begin
-        //         value_out <= recv_reg;
-        //         recv_flag <= 0;
-        //     end
-        //     if (address == 16'h8003) begin
-        //         value_out <= recv_flag == 0 ? 8'h01 : 8'h00;
-        //     end
         end
     end
 
@@ -108,9 +97,9 @@ module mmio (
         value_out = 8'h00;
         if (mimo_out) begin
         case (address)
-            16'h7F01: value_out = (tx_busy == 0 ? 8'h00 : 8'h01);
+            16'h7F01: value_out = (tx_busy == 0 ? 8'h00 : 8'b10000000);
             16'h7F02: value_out = recv_reg;
-            16'h7F03: value_out = (recv_flag_s[1] == 0 ? 8'h01 : 8'h00);  // 0 = character available
+            16'h7F03: value_out = (recv_flag_s[1] == 0 ? 8'h00 : 8'b10000000);  // 0 = character available
             default: value_out = 8'b0;
         endcase
         end
