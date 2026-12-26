@@ -44,7 +44,7 @@ This map differs from the [support board's](../docs/support-board.md): it decode
 | `$7F00` | write | Send a byte |
 | `$7F01` | read | Bit 7 set while still sending; `$00` when ready |
 | `$7F02` | read | Received byte; reading it frees the receive buffer |
-| `$7F03` | read | `$00` when a byte is waiting; bit 7 set when there is nothing |
+| `$7F03` | read | Bit 7 set when a byte is waiting; `$00` when there is nothing |
 
 ### Building and running
 
@@ -70,6 +70,41 @@ saved good build (`--save`, `--compare`).
 | `programs/hello.asm` | Sends a line of text once |
 | `programs/echo.asm` | Echoes every character it receives |
 | `programs/wozmon.asm` | The Woz Monitor (Apple 1), adapted to the UART registers: examine, deposit and run memory from a serial terminal |
+| `programs/selftest.asm` | Runs every program in `test/asm_tests/` and reports the results ([below](#self-test)) |
+
+### Self-test
+
+`programs/selftest.asm` runs all 153 instruction tests from `test/asm_tests/` on the board and checks the
+RAM each one leaves behind. The IRQ and NMI tests aren't included, because they need the pins driven.
+A run takes about 38 seconds. Start `./monitor.sh` and press the board's reset button to see a run from the beginning:
+
+```
+DFC64 self-test
+1/153 adc_abs ok
+2/153 adc_abs_x ok
+...
+153/153 tya ok
+stray writes ok
+RESULT: PASS, all 153 tests passed
+```
+
+* **A failed test** prints `FAIL` and up to four wrong bytes, such as `$0300 want 5A got 00`. The test's
+  `.asm` says what is stored at each address.
+* **A hang** leaves the name of the test that caused it as the last thing printed. The runner uses the CPU
+  that it's testing, so a fault in a basic instruction can also stop it or garble its output.
+* **`stray writes`** checks at the end that no test wrote to a part of RAM it shouldn't use.
+
+The file is generated. After changing anything in `test/asm_tests/` or `selftest/runner.asm`, run:
+
+```sh
+python3 selftest/gen_selftest.py       # rebuild programs/selftest.asm
+python3 -m pytest selftest             # check it on the reference model, with injected faults
+sim/run_selftest.sh                    # run it on the real Verilog and decode the UART
+```
+
+`gen_selftest.py` moves the programs so that they share one ROM, and moves the few accesses above
+`$3FFF`, where the FPGA has no RAM. The expected results come from the reference model and are checked
+against each test's `.json`.
 
 ### Simulation
 

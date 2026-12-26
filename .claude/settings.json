@@ -4,6 +4,12 @@
       "Bash(source env.sh:*)",
       "Bash(make -C test:*)",
       "Bash(verilator --lint-only:*)"
+    ],
+    "deny": [
+      "Bash(git -C * commit*)",
+      "Bash(git -C * push*)",
+      "Bash(git commit:*)",
+      "Bash(git push:*)"
     ]
   }
 }

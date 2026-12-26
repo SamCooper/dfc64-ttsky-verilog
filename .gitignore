@@ -27,6 +27,7 @@ test/asm_tests/tools/__pycache__/
 test/irq_results.json
 test/irq_tests/quick/
 fpga/build
+fpga/selftest/__pycache__/
 fpga/img
 fpga/sim/sim.vvp
 fpga/good.txt

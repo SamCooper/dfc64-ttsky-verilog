@@ -99,7 +99,7 @@ module mmio (
         case (address)
             16'h7F01: value_out = (tx_busy == 0 ? 8'h00 : 8'b10000000);
             16'h7F02: value_out = recv_reg;
-            16'h7F03: value_out = (recv_flag_s[1] == 0 ? 8'h00 : 8'b10000000);  // 0 = character available
+            16'h7F03: value_out = (recv_flag_s[1] == 0 ? 8'h00 : 8'b10000000);  // bit 7 set = character waiting
             default: value_out = 8'b0;
         endcase
         end
