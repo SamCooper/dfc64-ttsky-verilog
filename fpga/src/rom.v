@@ -9,7 +9,7 @@ module rom (
     // Made from an assembly program by make_rom.sh. The path is relative to the
     // fpga folder, so run synthesis and simulation from there.
     initial begin
-        $readmemh("build/rom.hex", memory);
+        $readmemh("build/out/rom.hex", memory);
     end
 
     reg [7:0] data;

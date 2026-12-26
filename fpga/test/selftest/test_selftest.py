@@ -1,7 +1,7 @@
-"""Check programs/selftest.asm on the 6502 reference model, with the FPGA's memory map.
+"""Check selftest.asm on the 6502 reference model, with the FPGA's memory map.
 
 Run with:  python -m pytest fpga/selftest
-sim/selftest_sim.cpp runs the same ROM on the real Verilog (see fpga/README.md).
+fpga/test/selftest_sim.cpp runs the same ROM on the real Verilog (see fpga/README.md).
 """
 import os
 import re
@@ -83,7 +83,7 @@ def results(text):
 
 def test_generated_file_is_up_to_date(programs):
     with open(G.OUTPUT) as f:
-        assert f.read() == programs[0].text, "run python3 fpga/selftest/gen_selftest.py"
+        assert f.read() == programs[0].text, "run python3 fpga/test/selftest/gen_selftest.py"
 
 
 def test_every_asm_test_is_included_and_no_interrupt_test(programs):

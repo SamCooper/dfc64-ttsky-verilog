@@ -1,5 +1,5 @@
 // Types at programs/echo.asm on the simulated FPGA test image and checks what comes back.
-// Run with sim/run_uart.sh. Exit status 0 = every case passed.
+// Run with test/run_uart.sh. Exit status 0 = every case passed.
 #include <cstdint>
 #include <cstdio>
 #include <random>

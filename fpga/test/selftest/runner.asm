@@ -1,6 +1,6 @@
 ; Runs every test program in the table that gen_selftest.py builds, checks the RAM each one
 ; leaves behind, and reports over the UART. gen_selftest.py copies this file into
-; ../programs/selftest.asm and adds the test programs, the table and the vectors.
+; selftest.asm and adds the test programs, the table and the vectors.
 ;
 ; For each test:
 ;   1. print its number and name (so if the CPU hangs, the last name printed is the culprit)
