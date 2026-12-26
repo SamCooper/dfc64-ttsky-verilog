@@ -28,7 +28,7 @@ The ASIC is the goal; `fpga/` (Tang Nano 9K: a test image now, the I/O and video
 
 ## Test layout
 - `test/` – cocotb test modules (`test_*.py`), registered in `test/Makefile`. See `docs/testing.md`.
-- `test/mocks/` – Python models of the off-chip parts: 74HC163 address counters (`latch_163.py`), memory (`sram.py`).
+- `test/mocks/` – Python models of the off-chip hardware: address register (`latch_163.py`, modelled as the support board's 74HC163s), memory (`sram.py`).
 - `test/features/` – Given/When/Then feature descriptions (pytest-bdd style) the tests implement.
 - `test/asm_tests/` – generated per-opcode programs; change `test/asm_tests/tools/gentests.py`, not the `.asm` files.
 - Tests must drive/observe only the real TT pins (`ui_in`, `uo_out`, `uio_in`, `uio_out`, `uio_oe`,

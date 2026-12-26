@@ -6,9 +6,10 @@ Verilog, verified with a cocotb test suite that runs real 6502 programs.
 
 A 6502 needs a 16-bit address bus and an 8-bit data bus, 24 signals in all. A Tiny Tapeout tile
 has 8 inputs, 8 outputs and 8 bidirectional pins, so DFC64 time-multiplexes both buses onto the
-8 bidirectional pins. The address is held off-chip in a cheap set of 74HC163 counters, which can also
-step to the next address in a single clock, so code and operands are read without sending the
-address again.
+8 bidirectional pins and the address is held off-chip, in an external address register. To save clocks,
+one dedicated signal steps that register to the next address, so code and operands are read without
+sending the address again, and another clears its high byte, so a zero-page address takes one transfer
+instead of two.
 
 **At a glance**
 

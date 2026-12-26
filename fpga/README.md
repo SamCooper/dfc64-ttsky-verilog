@@ -18,8 +18,8 @@ modelled in the FPGA around it:
 
 | File | Role |
 |:--|:--|
-| `dfc64_fpga_full_harness.v` | Top level: clock divider, reset, address counters, memory decode, and the CPU (`tt_um_samcooper_dfc64`) |
-| `latch.v` | 74HC163-style address counter pair, loaded by `LOAD_L_n`/`LOAD_H_n`, stepped by `ADDR_INC`, cleared by `ZP_CLR_n` |
+| `dfc64_fpga_full_harness.v` | Top level: clock divider, reset, address register, memory decode, and the CPU (`tt_um_samcooper_dfc64`) |
+| `latch.v` | One byte of the address register (behaves like a pair of 74HC163s, as on the support board), loaded by `LOAD_L_n`/`LOAD_H_n`, stepped by `ADDR_INC`, cleared by `ZP_CLR_n` |
 | `ram.v`, `rom.v` | 16 KB RAM and 32 KB ROM (the ROM is loaded from `build/rom.hex`) |
 | `mmio.v` | Memory-mapped UART registers |
 | `uart.v`, `transmitter.v`, `receiver.v`, `baudrate.v` | 115200-baud UART on the 27 MHz board clock |

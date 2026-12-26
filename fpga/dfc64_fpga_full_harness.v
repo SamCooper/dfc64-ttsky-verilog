@@ -26,12 +26,12 @@ module dfc64_fpga_full_harness #(
     wire mwe_set_n;
     wire mre_set_n;
 
-    assign zp_clr_set_n = uo_out[5]; // ZP_CLR_n  -> SR_n of the upper counters
-    assign mre_set_n = uo_out[4]; // MEM_OE_n  -> memory OE_n
-    assign mwe_set_n = uo_out[3]; // MEM_WE_n  -> memory WE_n
-    assign ai_set = uo_out[2]; // ADDR_INC  -> CEP of the counters (active-high)
-    assign ahe_set_n = uo_out[1]; // LOAD_H_n  -> PE_n of the upper counters
-    assign ale_set_n = uo_out[0]; // LOAD_L_n  -> PE_n of the lower counters
+    assign zp_clr_set_n = uo_out[5]; // ZP_CLR_n  -> clear the high address byte
+    assign mre_set_n = uo_out[4]; // MEM_OE_n  -> memory output enable
+    assign mwe_set_n = uo_out[3]; // MEM_WE_n  -> memory write enable
+    assign ai_set = uo_out[2]; // ADDR_INC  -> increment the address (active-high)
+    assign ahe_set_n = uo_out[1]; // LOAD_H_n  -> load the high address byte
+    assign ale_set_n = uo_out[0]; // LOAD_L_n  -> load the low address byte
 
     localparam TICKS_PER_CLOCK_ZERO = 25'd0;
     

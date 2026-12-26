@@ -4,14 +4,18 @@ The support board is the planned PCB that carries the DFC64 chip and turns it in
 It doesn't exist yet: this page records the design intent. The KiCad files will be added to this
 repository when they're ready.
 
+The chip only needs an address register, memory and an address decoder that follow its bus protocol (see
+[External hardware](../README.md#external-hardware)). This board is one way to build them, from standard
+74HC parts.
+
 All parts share one free-running oscillator with the chip, so every part changes state on the same
 rising edge.
 
-## Address counters (4× 74HC163)
+## Address register (4× 74HC163)
 
-The CPU sends each address over `uio[7:0]` in two halves. Synchronous presettable counters hold the
-address instead of plain latches, so the CPU can also step to the next address in a single clock with
-`ADDR_INC`, and reach zero page in a single clock with `ZP_CLR_n`.
+The CPU sends each address over `uio[7:0]` in two halves. The board builds the external
+address register from synchronous presettable counters rather than plain latches, because they can also
+increment for `ADDR_INC` and clear for `ZP_CLR_n`.
 
 | Counter pair | Holds | `D` inputs | `PE_n` (load) | `CEP` (count) | `SR_n` (clear) |
 |:--|:--|:--|:--|:--|:--|
@@ -20,7 +24,8 @@ address instead of plain latches, so the CPU can also step to the next address i
 
 `CET` of the lowest chip is tied high and each chip's `TC` drives `CET` of the next chip up, so an
 increment carries across all four chips and the address rolls over the full 16 bits. On the 74HC163,
-clear takes priority over load, and load over count.
+clear takes priority over load, and load over count, so asserting `ZP_CLR_n` with `ADDR_INC` clears the
+high byte even when the low byte carries, as the CPU requires.
 
 ## Address decoder (74HC138 and 74HC08)
 

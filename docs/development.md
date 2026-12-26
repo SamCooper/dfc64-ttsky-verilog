@@ -55,7 +55,7 @@ overwrites it.
 
 Each stage takes one clock. A stage selects up to two source registers, an ALU operation and a
 destination, plus optional flag updates, PC operations and bus strobes. Writing to the pseudo-registers
-`REG_ALE`/`REG_AHE` loads the address counters, reading `REG_MEM` is a memory read, and writing `REG_MEM`
+`REG_ALE`/`REG_AHE` loads the external address register, reading `REG_MEM` is a memory read, and writing `REG_MEM`
 is a memory write. For example, `LDA $34` (zero page) after the fetch:
 
 ```json
@@ -65,7 +65,7 @@ is a memory write. For example, `LDA $34` (zero page) after the fetch:
 ]}
 ```
 
-The first stage loads the operand into the low counters and clears the high counters. The second
+The first stage loads the operand into the low byte of the address register and clears the high byte. The second
 reads memory into A, sets N and Z, and jumps back to the fetch.
 
 ## Documentation

@@ -54,15 +54,15 @@ module tt_um_samcooper_dfc64 (
     assign irq_n = ui_in[0];
     assign nmi_n = ui_in[1];
 
-    // The pins match the inputs of the off-chip 74HC163s and the memory (active-low where
-    // the chip pin is active-low); inside the CPU every strobe is active-high.
+    // These pins drive the external address register and the memory. All are active-low
+    // except ADDR_INC; inside the CPU every strobe is active-high.
     assign uo_out = {2'b0,
-                     ~zp_clr_set,   // [5] ZP_CLR_n  -> SR_n of the upper counters
-                     ~mre_set,      // [4] MEM_OE_n  -> memory OE_n
-                     ~mwe_set,      // [3] MEM_WE_n  -> memory WE_n
-                     ai_set,        // [2] ADDR_INC  -> CEP of the counters (active-high)
-                     ~ahe_set,      // [1] LOAD_H_n  -> PE_n of the upper counters
-                     ~ale_set};     // [0] LOAD_L_n  -> PE_n of the lower counters
+                     ~zp_clr_set,   // [5] ZP_CLR_n  -> clear the high address byte
+                     ~mre_set,      // [4] MEM_OE_n  -> memory output enable
+                     ~mwe_set,      // [3] MEM_WE_n  -> memory write enable
+                     ai_set,        // [2] ADDR_INC  -> increment the address (active-high)
+                     ~ahe_set,      // [1] LOAD_H_n  -> load the high address byte
+                     ~ale_set};     // [0] LOAD_L_n  -> load the low address byte
 
     // List all unused inputs to prevent warnings
     wire _unused = &{ena, ui_in[7:2], 1'b0};

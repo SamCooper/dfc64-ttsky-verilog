@@ -10,9 +10,10 @@ Verilog, verified with a cocotb test suite that runs real 6502 programs.
 
 A 6502 needs a 16-bit address bus and an 8-bit data bus, 24 signals in all. A Tiny Tapeout tile
 has 8 inputs, 8 outputs and 8 bidirectional pins, so DFC64 time-multiplexes both buses onto the
-8 bidirectional pins. The address is held off-chip in a cheap set of 74HC163 counters, which can also
-step to the next address in a single clock, so code and operands are read without sending the
-address again.
+8 bidirectional pins and the address is held off-chip in an external address register. To save clocks,
+one dedicated signal steps that register to the next address (so code and operands are read without
+sending the address again) and another clears its high byte (so a zero-page address takes one transfer
+instead of two).
 
 **At a glance**
 
@@ -51,13 +52,13 @@ driven by a microcoded control unit:
 
 | Block | Source | Role |
 |:--|:--|:--|
-| Top level | `dfc64_cpu.v` | The `tt_um_samcooper_dfc64` module: wires the blocks together and maps them to the Tiny Tapeout pins (strobes are active-high inside, inverted to the external chips' polarity at the pins). |
+| Top level | `dfc64_cpu.v` | The `tt_um_samcooper_dfc64` module: wires the blocks together and maps them to the Tiny Tapeout pins (strobes are active-high inside, all but `ADDR_INC` are inverted to active-low at the pins). |
 | Control unit | `dfc64_control_unit.v` | Microcode ROM and sequencer. Each micro-instruction takes one clock and selects the registers, ALU operation, flag updates and bus strobe for that clock. |
 | Register file | `dfc64_reg_file.v` | A, X, Y and SP, plus the 24-bit instruction register (opcode and up to two operand bytes). |
 | ALU | `dfc64_alu.v` | Arithmetic, logic, shifts, rotates, increments and compares. Every value written to a register or to the bus passes through it. |
 | Status register | `dfc64_sr.v` | The N V – B D I Z C flags. |
 | Program counter | `dfc64_program_counter.v` | 16-bit PC with increment, branch and jump logic. |
-| Data path | `dfc64_data_path.v` | Drives `uio[7:0]` and its output enables, and turns register writes to the address counters into `LOAD_L_n`/`LOAD_H_n`. |
+| Data path | `dfc64_data_path.v` | Drives `uio[7:0]` and its output enables, and turns writes to the external address register into `LOAD_L_n`/`LOAD_H_n`. |
 | Interrupts | `dfc64_interrupt_controller.v` | Synchronises `NMI_n` and detects its falling edge. `IRQ_n` is synchronised in the control unit. |
 | Opcode table | `dfc64_opcodes.v` | Opcode constants shared by the control unit. |
 
@@ -67,18 +68,23 @@ fixed Verilog fragments (`src/fragments/`) and a JSON list of the micro-instruct
 
 ### The multiplexed bus
 
+The CPU expects a 16-bit **address register** outside the chip, which holds the address while
+`uio[7:0]` carries data. The CPU loads it a byte at a time, and two further strobes change it without
+using the bus: `ADDR_INC` adds one, and `ZP_CLR_n` clears the high byte.
+
 Every memory access is built from one-clock bus operations. The CPU sets the strobes on
 `uo_out[5:0]` (and drives `uio[7:0]` where needed) just after a rising edge of `clk` and holds them
-for the whole clock. The 74HC163 counters act on them at the next rising edge.
+for the whole clock. The address register acts on them at the next rising edge.
 
 | Operation | Strobe asserted | `uio[7:0]` | Effect at the next rising edge |
 |:--|:--|:--|:--|
-| Load low address | `LOAD_L_n` low | CPU drives A7–A0 | Low counters load A7–A0 |
-| Load high address | `LOAD_H_n` low | CPU drives A15–A8 | High counters load A15–A8 |
-| Zero-page address | `LOAD_L_n` and `ZP_CLR_n` low | CPU drives A7–A0 | Low counters load, high counters clear to `$00` |
-| Next address | `ADDR_INC` high | Not driven | 16-bit address increments (carry runs through all four counters) |
+| Load low address | `LOAD_L_n` low | CPU drives A7–A0 | Low byte loads A7–A0 |
+| Load high address | `LOAD_H_n` low | CPU drives A15–A8 | High byte loads A15–A8 |
+| Zero-page address | `LOAD_L_n` and `ZP_CLR_n` low | CPU drives A7–A0 | Low byte loads, high byte clears to `$00` |
+| Next address | `ADDR_INC` high | Not driven | Address increments, with the carry running through all 16 bits |
+| Next zero-page address | `ADDR_INC` high and `ZP_CLR_n` low | Not driven | Low byte increments, high byte clears to `$00`, so `$00FF` wraps to `$0000` |
 | Read | `MEM_OE_n` low | Memory drives D7–D0 | CPU captures the byte |
-| Write | `MEM_WE_n` low | CPU drives D7–D0 | Memory stores the byte when `WE_n` rises |
+| Write | `MEM_WE_n` low | CPU drives D7–D0 | Memory stores the byte when `MEM_WE_n` rises |
 
 The CPU drives `uio[7:0]` (`uio_oe` = `0xFF`) only during address loads and writes. At all other
 times the pins are inputs.
@@ -104,23 +110,24 @@ external memory sets the maximum clock rate.
 
 ### Pins
 
-Each output pin has the polarity of the external chip pin it drives, so no glue logic is needed.
+The strobes are active-low except `ADDR_INC`, matching the usual polarity of memory and 74-series logic
+inputs, so they can normally be wired straight to the external parts.
 
-| Pin | Name | Direction | Connects to |
+| Pin | Name | Direction | Function |
 |:--|:--|:--|:--|
-| `clk` | Clock | in | The system oscillator, shared with the 74HC163 counters |
+| `clk` | Clock | in | The system clock, shared with the external address register |
 | `rst_n` | Reset | in | Low to reset; on release the CPU fetches the reset vector at `$FFFC/D` |
 | `ui[0]` | `IRQ_n` | in | Interrupt request, active low, level-sensitive, masked by the I flag |
 | `ui[1]` | `NMI_n` | in | Non-maskable interrupt, active low, taken on the falling edge |
 | `ui[7:2]` | – | in | Unused |
-| `uo[0]` | `LOAD_L_n` | out | `PE_n` of the two low address counters (load A7–A0) |
-| `uo[1]` | `LOAD_H_n` | out | `PE_n` of the two high address counters (load A15–A8) |
-| `uo[2]` | `ADDR_INC` | out | `CEP` of all four counters (increment the address), active high |
-| `uo[3]` | `MEM_WE_n` | out | `WE_n` of RAM and writable I/O |
-| `uo[4]` | `MEM_OE_n` | out | `OE_n` of RAM, ROM and I/O |
-| `uo[5]` | `ZP_CLR_n` | out | `SR_n` of the two high address counters (clear A15–A8 for zero page) |
+| `uo[0]` | `LOAD_L_n` | out | Load the low byte of the address register (A7–A0) |
+| `uo[1]` | `LOAD_H_n` | out | Load the high byte of the address register (A15–A8) |
+| `uo[2]` | `ADDR_INC` | out | Increment the address register, active high |
+| `uo[3]` | `MEM_WE_n` | out | Write enable for RAM and writable I/O |
+| `uo[4]` | `MEM_OE_n` | out | Output enable for RAM, ROM and I/O |
+| `uo[5]` | `ZP_CLR_n` | out | Clear the high byte of the address register (A15–A8), for zero page |
 | `uo[7:6]` | – | out | Unused, driven low |
-| `uio[7:0]` | `AD7`–`AD0` | in/out | Multiplexed bus: A7–A0, then A15–A8, then D7–D0. Wired to the counters' data inputs and the memory data pins |
+| `uio[7:0]` | `AD7`–`AD0` | in/out | Multiplexed bus: A7–A0, then A15–A8, then D7–D0. Shared by the address register's inputs and the memory data pins |
 
 `IRQ_n` and `NMI_n` pass through a two-flop synchroniser, so they can be driven asynchronously.
 Interrupts are taken between instructions.
@@ -129,33 +136,44 @@ Interrupts are taken between instructions.
 
 ### External hardware
 
-DFC64 needs a small support board, all clocked from the same oscillator as the chip:
+DFC64 needs three things around it, all running from the same clock as the chip:
 
-* **Address counters, 4× 74HC163.** Two hold A7–A0 and two hold A15–A8. Their data inputs connect
-  to `uio[7:0]`. `LOAD_L_n` and `LOAD_H_n` drive `PE_n` of the low and high pair, `ADDR_INC` drives
-  `CEP` of all four, and `ZP_CLR_n` drives `SR_n` of the high pair (`SR_n` of the low pair is tied high).
-  `CET` of the lowest chip is tied high and each chip's `TC` feeds `CET` of the next, so an increment
-  carries across all 16 bits.
+* **An address register.** 16 bits, loaded from `uio[7:0]` a byte at a time, that can also increment and
+  clear its high byte. It must act on the strobes at the rising edge of `clk` as listed under *The
+  multiplexed bus*, and hold its value when none is asserted. When `ADDR_INC` and `ZP_CLR_n` are
+  asserted together, the clear must win over the carry into the high byte. The CPU never asserts any
+  other pair of address strobes together, apart from `LOAD_L_n` with `ZP_CLR_n`.
 * **Memory.** RAM at the bottom of memory (zero page and stack), ROM at the top (vectors). The address
-  pins come from the counters, the data pins go to `uio[7:0]`, and `MEM_OE_n`/`MEM_WE_n` drive
-  `OE_n`/`WE_n` directly.
-* **Address decoder.** A 74HC138 on A15–A13 splits memory into 8 KB blocks, with a 74HC08 to merge
-  blocks into larger chip selects. The reference memory map below is one way to allocate them.
+  comes from the address register, the data pins go to `uio[7:0]`, and `MEM_OE_n` and `MEM_WE_n` are
+  the output and write enables.
+* **An address decoder.** It selects RAM, ROM or I/O from the upper address bits. The map is up to the
+  board; the reference memory map is one example.
 
 The parts must run from the same supply voltage as the Tiny Tapeout I/O.
+
+**Example: the support board.** Any logic that behaves as above will do. The planned support board uses
+standard 74HC parts:
+
+* **Address register: 4× 74HC163 counters**, two for A7–A0 and two for A15–A8, with their data inputs on
+  `uio[7:0]`. `LOAD_L_n` and `LOAD_H_n` drive `PE_n` of the low and high pair, `ADDR_INC` drives `CEP`
+  of all four, and `ZP_CLR_n` drives `SR_n` of the high pair (`SR_n` of the low pair is tied high).
+  `CET` of the lowest chip is tied high and each chip's `TC` feeds `CET` of the next, so an increment
+  carries across all 16 bits.
+* **Address decoder: a 74HC138** on A15–A13, which splits memory into 8 KB blocks, with a 74HC08 to
+  merge blocks into larger chip selects.
 
 ### Reference memory map
 
 The CPU itself fixes only what any 6502 does: zero page at `$0000`–`$00FF`, the stack at
-`$0100`–`$01FF`, and the vectors at `$FFFA`–`$FFFF`. Everything else is set by the board's address
-decoder. The planned support board divides memory with a 74HC138 on A15–A13:
+`$0100`–`$01FF`, and the vectors at `$FFFA`–`$FFFF`. Everything else is set by the external
+address decoder. The planned support board uses this map:
 
-| Address range | Size | Decoder outputs | Use |
-| :--- | :--- | :--- | :--- |
-| `$0000`–`$5FFF` | 24 KB | `Y0`–`Y2` | System RAM, including zero page and stack |
-| `$6000`–`$7FFF` | 8 KB | `Y3` | Memory-mapped I/O |
-| `$8000`–`$BFFF` | 16 KB | `Y4`–`Y5` | Video RAM (framebuffer) |
-| `$C000`–`$FFFF` | 16 KB | `Y6`–`Y7` | ROM, including the vectors |
+| Address range | Size | Use |
+| :--- | :--- | :--- |
+| `$0000`–`$5FFF` | 24 KB | System RAM, including zero page and stack |
+| `$6000`–`$7FFF` | 8 KB | Memory-mapped I/O |
+| `$8000`–`$BFFF` | 16 KB | Video RAM (framebuffer) |
+| `$C000`–`$FFFF` | 16 KB | ROM, including the vectors |
 
 On the planned board, the I/O and video RAM blocks are provided by the Tang Nano 9K FPGA board (PS/2
 keyboard and LCD video). The simulation tests use only RAM up to `$BFFF` and ROM from `$C000`. The
@@ -179,8 +197,8 @@ The stack pointer isn't set by reset, so start the program with `LDX #$FF` / `TX
 ## Testing
 
 The tests are written in Python with [cocotb](https://www.cocotb.org) and simulated with Icarus
-Verilog. They drive and observe only the real Tiny Tapeout pins, with Python models of the 74HC163
-counters and the memory on the other side, so the same tests run unchanged against the
+Verilog. They drive and observe only the real Tiny Tapeout pins, with Python models of the external
+address register and memory on the other side, so the same tests run unchanged against the
 gate-level netlist.
 
 ```sh
@@ -190,10 +208,10 @@ make -C test           # regenerate the control unit, then run every suite
 
 | Suite | What it checks |
 |:--|:--|
-| `test_bus.py` | Bus protocol: address loads, reads and writes against the counter and memory models |
+| `test_bus.py` | Bus protocol: address loads, reads and writes against the address register and memory models |
 | `test_assembly.py` | One 6502 program per opcode and addressing mode (151 programs). Each is assembled with vasm, run from ROM, and checked against the RAM contents a reference 6502 model produces |
 | `test_interrupts.py` | IRQ and NMI timing, masking, nesting and level/edge behaviour, with the pins driven from markers in the test programs |
-| `test_counters.py` | The 74HC163 model itself (plain pytest, no simulator) |
+| `test_counters.py` | The address register model itself (plain pytest, no simulator) |
 
 The latest pass/fail mark for every opcode is in the [opcode coverage report](docs/opcode-coverage.md),
 which updates after each run. [Testing](docs/testing.md) covers running single tests, gate-level
@@ -207,12 +225,13 @@ lint and synthesis checks of the Tiny Tapeout hardening flow locally.
 These support the ASIC; they aren't part of the Tiny Tapeout submission.
 
 * **[FPGA board](fpga/README.md).** A Tang Nano 9K with two roles. Now, a test image runs the
-  unmodified CPU Verilog with the 74HC163 counters, RAM, ROM and a UART modelled around it, so it
+  unmodified CPU Verilog with the address register, RAM, ROM and a UART modelled around it, so it
   replaces the chip and the support board. It runs the Woz Monitor over a serial terminal, which shows
   the CPU working on real hardware before fabrication. Later, once the support board exists, it becomes the board's I/O and video: a PS/2
   keyboard interface and a memory-mapped video interface driving a 5-inch colour LCD.
-* **[Support board](docs/support-board.md).** The planned PCB that will carry the chip: 74HC163 address
-  counters, a 74HC138 decoder, RAM, ROM and I/O. The design files will be added here when ready.
+* **[Support board](docs/support-board.md).** The planned PCB that will carry the chip, with the
+  address register and decoder built from 74HC parts, plus RAM, ROM and I/O. The design files will be
+  added here when ready.
 * **[Development notes](docs/development.md).** How the design is written and tested, how the control
   unit is generated, and how this documentation is built.
 
@@ -221,7 +240,7 @@ These support the ASIC; they aren't part of the Tiny Tapeout submission.
 | Path | Contents |
 |:--|:--|
 | [`src/`](src) | The CPU: hand-written Verilog, plus the control unit generator and its microcode tables |
-| [`test/`](test) | cocotb suites, the 6502 test programs, and models of the external chips |
+| [`test/`](test) | cocotb suites, the 6502 test programs, and models of the external hardware |
 | [`docs/`](docs) | Documentation sources; `README.md` and `docs/info.md` are generated from them |
 | [`fpga/`](fpga) | FPGA prototype on a Tang Nano 9K |
 | [`tools/`](tools) | The vasm assembler and local hardening checks |

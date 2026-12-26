@@ -1,17 +1,22 @@
 ### The multiplexed bus
 
+The CPU expects a 16-bit **address register** outside the chip, which holds the address while
+`uio[7:0]` carries data. The CPU loads it a byte at a time, and two further strobes change it without
+using the bus: `ADDR_INC` adds one, and `ZP_CLR_n` clears the high byte.
+
 Every memory access is built from one-clock bus operations. The CPU sets the strobes on
 `uo_out[5:0]` (and drives `uio[7:0]` where needed) just after a rising edge of `clk` and holds them
-for the whole clock. The 74HC163 counters act on them at the next rising edge.
+for the whole clock. The address register acts on them at the next rising edge.
 
 | Operation | Strobe asserted | `uio[7:0]` | Effect at the next rising edge |
 |:--|:--|:--|:--|
-| Load low address | `LOAD_L_n` low | CPU drives A7–A0 | Low counters load A7–A0 |
-| Load high address | `LOAD_H_n` low | CPU drives A15–A8 | High counters load A15–A8 |
-| Zero-page address | `LOAD_L_n` and `ZP_CLR_n` low | CPU drives A7–A0 | Low counters load, high counters clear to `$00` |
-| Next address | `ADDR_INC` high | Not driven | 16-bit address increments (carry runs through all four counters) |
+| Load low address | `LOAD_L_n` low | CPU drives A7–A0 | Low byte loads A7–A0 |
+| Load high address | `LOAD_H_n` low | CPU drives A15–A8 | High byte loads A15–A8 |
+| Zero-page address | `LOAD_L_n` and `ZP_CLR_n` low | CPU drives A7–A0 | Low byte loads, high byte clears to `$00` |
+| Next address | `ADDR_INC` high | Not driven | Address increments, with the carry running through all 16 bits |
+| Next zero-page address | `ADDR_INC` high and `ZP_CLR_n` low | Not driven | Low byte increments, high byte clears to `$00`, so `$00FF` wraps to `$0000` |
 | Read | `MEM_OE_n` low | Memory drives D7–D0 | CPU captures the byte |
-| Write | `MEM_WE_n` low | CPU drives D7–D0 | Memory stores the byte when `WE_n` rises |
+| Write | `MEM_WE_n` low | CPU drives D7–D0 | Memory stores the byte when `MEM_WE_n` rises |
 
 The CPU drives `uio[7:0]` (`uio_oe` = `0xFF`) only during address loads and writes. At all other
 times the pins are inputs.

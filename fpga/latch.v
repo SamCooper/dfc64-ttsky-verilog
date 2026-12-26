@@ -1,4 +1,5 @@
-// One address byte: a pair of 74HC163s, as described in README.md.
+// One byte of the external address register. Behaves like a pair of 74HC163s, as used on
+// the support board (docs/support-board.md).
 // Clear and load are synchronous, and tc is combinational so that the upper
 // byte increments on the same clock edge as the lower byte wraps.
 module latch (

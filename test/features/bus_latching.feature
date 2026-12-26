@@ -1,18 +1,18 @@
 Feature: Time-multiplexed address/data bus
   The DFC64 ASIC exposes a 16-bit address space over an 8-bit bidirectional
-  bus (uio[7:0]) by sequencing two address counter loads (LOAD_L_n, LOAD_H_n)
+  bus (uio[7:0]) by sequencing two loads of an external address register (LOAD_L_n, LOAD_H_n)
   followed by a data phase (MEM_WE or MEM_OE), per the memory architecture
   described in README.md.
 
   Scenario: Latching the low address byte
     Given the ASIC drives a byte on the bus
     When LOAD_L_n pulses
-    Then the low address counters hold that byte
+    Then the low byte of the address register holds that byte
 
   Scenario: Latching the high address byte
     Given the ASIC drives a byte on the bus
     When LOAD_H_n pulses
-    Then the high address counters hold that byte
+    Then the high byte of the address register holds that byte
 
   Scenario: Writing a byte to memory
     Given a 16-bit address has been latched via LOAD_L_n and LOAD_H_n

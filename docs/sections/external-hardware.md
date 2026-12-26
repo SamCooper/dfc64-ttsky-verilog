@@ -1,14 +1,25 @@
-DFC64 needs a small support board, all clocked from the same oscillator as the chip:
+DFC64 needs three things around it, all running from the same clock as the chip:
 
-* **Address counters, 4× 74HC163.** Two hold A7–A0 and two hold A15–A8. Their data inputs connect
-  to `uio[7:0]`. `LOAD_L_n` and `LOAD_H_n` drive `PE_n` of the low and high pair, `ADDR_INC` drives
-  `CEP` of all four, and `ZP_CLR_n` drives `SR_n` of the high pair (`SR_n` of the low pair is tied high).
-  `CET` of the lowest chip is tied high and each chip's `TC` feeds `CET` of the next, so an increment
-  carries across all 16 bits.
+* **An address register.** 16 bits, loaded from `uio[7:0]` a byte at a time, that can also increment and
+  clear its high byte. It must act on the strobes at the rising edge of `clk` as listed under *The
+  multiplexed bus*, and hold its value when none is asserted. When `ADDR_INC` and `ZP_CLR_n` are
+  asserted together, the clear must win over the carry into the high byte. The CPU never asserts any
+  other pair of address strobes together, apart from `LOAD_L_n` with `ZP_CLR_n`.
 * **Memory.** RAM at the bottom of memory (zero page and stack), ROM at the top (vectors). The address
-  pins come from the counters, the data pins go to `uio[7:0]`, and `MEM_OE_n`/`MEM_WE_n` drive
-  `OE_n`/`WE_n` directly.
-* **Address decoder.** A 74HC138 on A15–A13 splits memory into 8 KB blocks, with a 74HC08 to merge
-  blocks into larger chip selects. The reference memory map below is one way to allocate them.
+  comes from the address register, the data pins go to `uio[7:0]`, and `MEM_OE_n` and `MEM_WE_n` are
+  the output and write enables.
+* **An address decoder.** It selects RAM, ROM or I/O from the upper address bits. The map is up to the
+  board; the reference memory map is one example.
 
 The parts must run from the same supply voltage as the Tiny Tapeout I/O.
+
+**Example: the support board.** Any logic that behaves as above will do. The planned support board uses
+standard 74HC parts:
+
+* **Address register: 4× 74HC163 counters**, two for A7–A0 and two for A15–A8, with their data inputs on
+  `uio[7:0]`. `LOAD_L_n` and `LOAD_H_n` drive `PE_n` of the low and high pair, `ADDR_INC` drives `CEP`
+  of all four, and `ZP_CLR_n` drives `SR_n` of the high pair (`SR_n` of the low pair is tied high).
+  `CET` of the lowest chip is tied high and each chip's `TC` feeds `CET` of the next, so an increment
+  carries across all 16 bits.
+* **Address decoder: a 74HC138** on A15–A13, which splits memory into 8 KB blocks, with a 74HC08 to
+  merge blocks into larger chip selects.

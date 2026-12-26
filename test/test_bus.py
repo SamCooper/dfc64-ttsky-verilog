@@ -3,12 +3,11 @@
 
 """Bus test suite implementing test/features/bus_latching.feature.
 
-Pin mapping (per the `assign uo_out` in src/dfc64_cpu.v). The pins are wired
-straight to the 74HC163 address counters and the memory, so they have the
-chips' polarities (active LOW unless noted):
-    uo_out[0] = LOAD_L_n (PE_n, lower counters)   uo_out[1] = LOAD_H_n (PE_n, upper)
-    uo_out[2] = ADDR_INC (CEP, active HIGH)       uo_out[3] = MEM_WE_n
-    uo_out[4] = MEM_OE_n                          uo_out[5] = ZP_CLR_n (SR_n, upper)
+Pin mapping (per the `assign uo_out` in src/dfc64_cpu.v). The pins drive the
+external address register and the memory (active LOW unless noted):
+    uo_out[0] = LOAD_L_n (load low byte)          uo_out[1] = LOAD_H_n (load high byte)
+    uo_out[2] = ADDR_INC (increment, active HIGH) uo_out[3] = MEM_WE_n
+    uo_out[4] = MEM_OE_n                          uo_out[5] = ZP_CLR_n (clear high byte)
 
 Drives/observes only real TT pins (ui_in, uo_out, uio_in, uio_out, clk,
 rst_n, ena), per CLAUDE.md, so this suite is unchanged when later run
@@ -50,8 +49,8 @@ async def _boot(dut):
 
 
 def _wire_bus(dut):
-    """Given: instantiate the off-chip latches + SRAM, wired to the DUT's pins."""
-    # Four cascaded 74HC163s: ADDR_INC increments the 16-bit address, carrying across
+    """Given: instantiate the off-chip address register + SRAM, wired to the DUT's pins."""
+    # Modelled as the support board's 74HC163s: ADDR_INC increments the 16-bit address, carrying across
     # bytes; ZP_CLR_n synchronously clears the upper byte.
     low_latch = Latch(dut.clk, dut.uo_out, LOAD_L_N, dut.uio_out, cep_bit=ADDR_INC)
     high_latch = Latch(dut.clk, dut.uo_out, LOAD_H_N, dut.uio_out, cep_bit=ADDR_INC,
@@ -93,7 +92,7 @@ async def test_reset_vector_fetch_reads_and_latches_correct_addresses(dut):
     Given a reset vector at $FFFC/$FFFD pointing at $1234, with opcode
       $EA (NOP) stored at $1234,
     When the ASIC comes out of reset,
-    Then the low/high address latches sequentially capture $FFFC then
+    Then the low/high address register bytes sequentially capture $FFFC then
       $FFFD while MEM_OE_n reads back the vector bytes, and finally the
       address latches capture $1234 while MEM_OE_n reads back the opcode
       byte.

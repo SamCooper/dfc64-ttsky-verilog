@@ -20,7 +20,7 @@ check the summary at the end or `test/results.xml`.
 |:--|:--|
 | One suite | `make COCOTB_TEST_MODULES=test_interrupts` |
 | One test | `make COCOTB_TEST_MODULES=test_assembly COCOTB_TESTCASE=test_lda_imm` |
-| The counter model unit tests | `python -m pytest test_counters.py` |
+| The address register model unit tests | `python -m pytest test_counters.py` |
 | Gate-level simulation | see [below](#gate-level-simulation) |
 
 Waveforms are written to `test/tb.fst`. Open them with `gtkwave tb.fst tb.gtkw` or `surfer tb.fst`.
@@ -29,19 +29,20 @@ Waveforms are written to `test/tb.fst`. Open them with `gtkwave tb.fst tb.gtkw` 
 
 | Module | Covers |
 |:--|:--|
-| `test_bus.py` | The bus protocol in [`features/bus_latching.feature`](../test/features/bus_latching.feature): loading the low and high address bytes into the counters, and writing and reading memory |
+| `test_bus.py` | The bus protocol in [`features/bus_latching.feature`](../test/features/bus_latching.feature): loading the low and high bytes of the external address register, and writing and reading memory |
 | `test_assembly.py` | The instruction set: one program per opcode and addressing mode in `test/asm_tests/` (153 programs) |
 | `test_interrupts.py` | IRQ and NMI in [`features/interrupts.feature`](../test/features/interrupts.feature): one program per scenario in `test/irq_tests/` |
-| `test_counters.py` | The 74HC163 model (plain pytest, no simulator) |
+| `test_counters.py` | The address register model (plain pytest, no simulator) |
 
-The models of the external chips are in `test/mocks/`:
+The models of the external hardware are in `test/mocks/`:
 
-* `latch_163.py`: the four cascaded 74HC163 counters, acting on `LOAD_L_n`, `LOAD_H_n`, `ADDR_INC`
-  and `ZP_CLR_n` at the rising clock edge, with the real chips' priority (clear, then load, then count).
-* `sram.py`: 64 KB of memory addressed by the counters. It drives `uio_in` while `MEM_OE_n` is low and
+* `latch_163.py`: the external address register, acting on `LOAD_L_n`, `LOAD_H_n`, `ADDR_INC` and
+  `ZP_CLR_n` at the rising clock edge. It models the support board's implementation, four cascaded
+  74HC163 counters, including their priority (clear, then load, then count).
+* `sram.py`: 64 KB of memory addressed by the address register. It drives `uio_in` while `MEM_OE_n` is low and
   stores the byte on `uio_out` when `MEM_WE_n` rises. It records every read and write.
 
-The tests don't model the 74HC138 decoder: the whole 64 KB is one memory, with ROM loaded at `$C000`.
+The tests don't model an address decoder: the whole 64 KB is one memory, with ROM loaded at `$C000`.
 
 ## How the program tests work
 
