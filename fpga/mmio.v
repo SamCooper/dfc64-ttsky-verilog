@@ -11,7 +11,7 @@ module mmio (
 );
 
     reg [7:0] trans_out;
-    reg       trans_en;
+    reg       trans_en = 1'b1; // Active-LOW: must not start low, or a stray byte is sent
 
     wire recv_en;
     wire [7:0] recv_in;

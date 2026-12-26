@@ -24,6 +24,7 @@ modelled in the FPGA around it:
 | `mmio.v` | Memory-mapped UART registers |
 | `uart.v`, `transmitter.v`, `receiver.v`, `baudrate.v` | 115200-baud UART on the 27 MHz board clock |
 | `full_harness.cst` | Pin constraints |
+| `timing.sdc` | Timing limit for the CPU clock, which is much slower than the board clock |
 
 The CPU clock is divided down from the 27 MHz board clock (`DIV_MAX` in the harness; the default gives
 about 245 kHz). Reset is held for a few CPU clocks after the board's reset button is released.
@@ -58,6 +59,13 @@ source ../env.sh
 `build.sh` uses `programs/uart_a.asm` when no program is given. A program must end with the three
 vectors at `$FFFA`. `make_rom.sh` assembles it and works out where it starts from its size, so it
 can start anywhere from `$8000` up. The assembler listing goes to `build/rom.lst`.
+
+If the serial output is garbled, unplug the board, plug it back in and upload again. This happens when a
+terminal program resets the port's speed on exit, which `monitor.sh` avoids with picocom's `--noreset`.
+
+If nothing comes back on the first connection after a power cycle, the port was opened at its default 9600
+baud. `monitor.sh` avoids this by setting the speed with `stty` first. With another terminal program, run
+`sudo stty -F /dev/ttyUSB1 115200` before connecting.
 
 `python3 fpga_summary.py report.txt` summarises a Yosys/nextpnr build log, and can compare it with a
 saved good build (`--save`, `--compare`).
@@ -105,6 +113,13 @@ sim/run_selftest.sh                    # run it on the real Verilog and decode t
 `gen_selftest.py` moves the programs so that they share one ROM, and moves the few accesses above
 `$3FFF`, where the FPGA has no RAM. The expected results come from the reference model and are checked
 against each test's `.json`.
+
+### UART test
+
+`sim/run_uart.sh` runs `programs/echo.asm` on the real Verilog in Verilator and checks that every character
+comes back once, unchanged, with nothing extra. It covers power-up, back-to-back characters, a sender 3% fast
+or slow, short glitches on the line, and characters with a bad stop bit. Run it after changing the UART or
+`mmio.v`.
 
 ### Simulation
 

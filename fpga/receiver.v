@@ -40,7 +40,9 @@ module receiver (
                 RX_STATE_START: begin  // Handle the start bit
                     if (!Rx || sample != 0)  // Check for the start condition
                         sample <= sample + 1;  // Increment sample counter
-                    if (sample == 15) begin  // If a full bit has been sampled
+                    if (sample == 7 && Rx) begin  // Not still low mid-bit: noise, not a start bit
+                        sample <= 0;
+                    end else if (sample == 15) begin  // If a full bit has been sampled
                         state <= RX_STATE_DATA;  // Move to data receiving state
                         bit_pos <= 0;  // Reset bit position
                         sample <= 0;   // Reset sample counter
@@ -57,13 +59,15 @@ module receiver (
                         state <= RX_STATE_STOP;  // Move to stop bit verification
                 end
                 RX_STATE_STOP: begin  // Handle stop bit
-                    if (sample == 15 || (sample >= 8 && !Rx)) begin  // Verify stop bit condition
-                        state <= RX_STATE_START;  // Reset to start for new transmission
-                        data <= scratch;  // Transfer received data
-                        ready <= 1'b1;  // Indicate that data is ready
-                        sample <= 0;  // Reset sample counter
-                    end else
-                        sample <= sample + 1;  // Continue sampling stop bit
+                    sample <= sample + 1;
+                    if (sample == 8 && Rx) begin  // Valid stop bit: accept the character
+                        data <= scratch;
+                        ready <= 1'b1;
+                    end
+                    if (sample == 15 || (sample > 8 && !Rx)) begin  // Ready for the next start bit
+                        state <= RX_STATE_START;
+                        sample <= 0;
+                    end
                 end
                 default: begin  // Default case to handle unexpected states
                     state <= RX_STATE_START;  // Reset to initial state
