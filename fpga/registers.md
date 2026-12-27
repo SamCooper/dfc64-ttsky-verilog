@@ -1,0 +1,312 @@
+# I/O and video board: registers
+
+The registers, drawing commands and video memory layouts of the
+[I/O and video board](io-video-board.md). This is a draft for review: it is a paper design, nothing has been
+built, and addresses can change until the CPU chip goes to fabrication.
+
+## Overview
+| Address | Size | Use |
+|---|---|---|
+| $9000-$90FF | 256 bytes | Control registers |
+| $9100-$91FF | 256 bytes | Palettes |
+| $9200-$92FF | 256 bytes | Sprite table |
+| $9300-$93FF | 256 bytes | Flash buffer |
+| $9400-$97FF | 1 KB | Free for this card |
+| $9800-$9FFF | 2 KB | Reserved for expansion cards. This FPGA ignores it |
+| $A000-$BFFF | 8 KB | Video window |
+
+## General rules
+- R = read, W = write, RW = both. Unused bits read as 0 and should be written as 0.
+- **Reads never change anything.** Queues move on only when a "next" register is written.
+- Multi-byte values are low byte first. Write low, then high: the pair takes effect when
+  the high byte is written. This doesn't apply to the sprite table.
+- The DFC64 makes no extra reads or writes (checked in the microcode), unlike an original
+  6502. Software meant to run on both should still avoid INC, DEC and shifts on registers
+  where a write causes an action.
+- An interrupt routine that uses the maths, flash or drawing registers must not interrupt
+  other code using them. The simplest rule is to use each from one place only.
+
+## System: $9000
+| Address | Name | | Function | Reset |
+|---|---|---|---|---|
+| $9000-$9002 | CHIP_ID | R | Chip number 420405, as $42 $04 $05. Identifies the card | $42 $04 $05 |
+| $9003 | VERSION | R | FPGA design version | - |
+| $9004 | IRQ_FLAGS | RW | Pending events. Write 1 to a bit to clear it | $00 |
+| $9005 | IRQ_ENABLE | RW | Which events interrupt the CPU | $00 |
+| $9006 | CPU_SPEED | RW | Bits 0-2: speed setting. Values to be decided | slowest |
+| $9007 | SOFT_RESET | W | Write $A5 to reset the CPU | - |
+| $9008 | TIMER | RW | Repeating timer, 1-255 ms. 0 = off | $00 |
+| $9009 | FRAME | R | Counts up once per frame, wraps at 255 | $00 |
+
+IRQ_FLAGS and IRQ_ENABLE bits:
+
+| Bit | Event |
+|---|---|
+| 0 | Vertical blank |
+| 1 | Raster line reached |
+| 2 | Keyboard byte arrived |
+| 3 | USB serial byte arrived |
+| 4 | Drawing SIGNAL command reached |
+| 5 | Flash operation finished |
+| 6 | Timer |
+| 7 | IRQ_FLAGS only, read only: an enabled event is pending |
+
+Single-stepping isn't a register, because a stopped CPU couldn't restart itself. Use a
+Tang Nano button or USB serial commands handled by the FPGA.
+
+## Keyboard: $9010
+| Address | Name | | Function | Reset |
+|---|---|---|---|---|
+| $9010 | KEY_DATA | R | Oldest byte in the queue | - |
+| $9011 | KEY_STATUS | RW | See below. Any write clears the error bits | $00 |
+| $9012 | KEY_NEXT | W | Any write drops the oldest byte | - |
+| $9013 | KEY_SEND | W | Sends a byte to the keyboard, for its LEDs | - |
+
+KEY_STATUS: bit 7 byte available, bit 6 queue overflowed, bit 5 receive error, bit 0 busy
+sending.
+
+KEY_DATA gives raw PS/2 scan codes. The ROM turns them into characters, which saves FPGA
+logic and lets software choose the layout, such as UK or US.
+
+## USB serial: $9020
+| Address | Name | | Function | Reset |
+|---|---|---|---|---|
+| $9020 | SER_DATA | RW | Read: oldest received byte. Write: send a byte | - |
+| $9021 | SER_STATUS | RW | See below. Any write clears the overflow bit | $40 |
+| $9022 | SER_NEXT | W | Any write drops the oldest received byte | - |
+
+SER_STATUS: bit 7 byte available, bit 6 ready to send, bit 5 receive queue overflowed.
+Speed is fixed at 115,200 baud. At 8 MHz that leaves about 690 CPU clocks per byte.
+
+## Display: $9030
+| Address | Name | | Function | Reset |
+|---|---|---|---|---|
+| $9030 | MODE | RW | Display mode, see below | $80 |
+| $9031 | PAGE | R | Bit 0: page being shown. Bit 7: swap pending | $00 |
+| $9032 | SWAP | W | Any write requests a swap at the next vertical blank | - |
+| $9033 | WINDOW | RW | What the CPU sees at $A000, see below | $80 |
+| $9034 | BORDER | RW | Border colour, palette entry 0-127 | $00 |
+| $9035 | COLOUR_BASE | RW | Palette entry used as colour 0 in text and bitmap modes | $00 |
+| $9036 | SCROLL_X_LO | RW | Tile mode: horizontal scroll, 0-511 | $00 |
+| $9037 | SCROLL_X_HI | RW | Bit 0 is the top bit | $00 |
+| $9038 | SCROLL_Y | RW | Tile mode: vertical scroll, 0-255 | $00 |
+| $9039 | CURSOR_COL | RW | Text cursor column | $00 |
+| $903A | CURSOR_ROW | RW | Text cursor row | $00 |
+| $903B | CURSOR_CTRL | RW | Bit 7 on, bit 6 blink, bit 0: 0 = block, 1 = underline | $00 |
+| $903C | RASTER | R | Line being shown, 0-239. 255 during vertical blank | - |
+| $903D | RASTER_IRQ | RW | Line that sets the raster event, 0-239 | $00 |
+
+MODE bits 0-2:
+
+| Value | Mode |
+|---|---|
+| 0 | 40x25 text (start-up) |
+| 1 | 100x30 text |
+| 2 | 320x200, 4 colours |
+| 3 | 400x240, 2 colours |
+| 4 | 160x200, 16 colours |
+| 5 | 400x240 tiles |
+
+MODE bit 6 turns sprites on (modes 2-5). Bit 7 turns the display on.
+
+WINDOW:
+- Bits 0-1: 0 = lower 8 KB of the page, 1 = upper 8 KB, 2 = font, 3 = reserved.
+- Bit 7: 0 = hidden page, 1 = visible page. It follows the role, not a fixed page, so it
+  stays correct after a swap.
+- The font fills the first 4 KB of the window: 256 characters of 16 bytes.
+
+Notes:
+- RASTER counts pairs of panel lines over the full height, including any border. In the
+  200-line modes the picture is lines 20-219.
+- Scroll changes apply from the next line, so they can be used for split screens.
+- COLOUR_BASE must be a multiple of 2, 4 or 16 to match the mode's colours.
+- Further swap requests are ignored while one is pending.
+
+## Drawing engine: $9040
+| Address | Name | | Function | Reset |
+|---|---|---|---|---|
+| $9040 | DRAW_STATUS | R | See below | $40 |
+| $9041 | DRAW_FREE | R | Free space in the queue, in units of 16 bytes | $7F |
+| $9042 | DRAW_CTRL | W | 1 = stop and empty the queue, 2 = clear the error bit | - |
+| $9043 | DRAW_DATA | W | Adds one byte to the command queue | - |
+
+DRAW_STATUS: bit 7 drawing, bit 6 queue empty, bit 5 error (queue overflow or unknown
+command). Drawing is finished when bit 7 is 0 and bit 6 is 1.
+
+The command queue is 2 KB, fed through the single address `DRAW_DATA`.
+
+### Commands
+Each is a command byte then its values. Coordinates are signed 16-bit, low byte first, so
+shapes may run off the screen. A command starts once all its bytes have arrived.
+
+| Code | Command | Values | Bytes in total |
+|---|---|---|---|
+| $00 | NOP | | 1 |
+| $01 | TARGET | 0 hidden page, 1 visible page | 2 |
+| $02 | INK | Colour | 2 |
+| $03 | DRAW_OP | 0 set, 1 XOR, 2 clear | 2 |
+| $04 | SHADE | Second colour, level 0-16 | 3 |
+| $05 | CLIP | Left, top, right, bottom | 9 |
+| $10 | MOVE | X, Y | 5 |
+| $11 | LINE_TO | X, Y | 5 |
+| $12 | POLYLINE | Count, then that many X, Y points | 2 + 4 per point |
+| $13 | PLOT | X, Y | 5 |
+| $14 | RECT | X, Y, width, height. Filled | 9 |
+| $15 | POLYGON | Count, then that many X, Y points. Filled, convex only | 2 + 4 per point |
+| $20 | CLEAR | Colour. Fills the whole page | 2 |
+| $21 | COPY_PAGE | Copies the visible page to the hidden page | 1 |
+| $22 | COPY_RECT | Source page, flags, source X, Y, target X, Y, width, height | 15 |
+| $23 | MOVE_MEM | Source, target, length, within the target page | 7 |
+| $24 | FILL_MEM | Target, length, value | 6 |
+| $30 | SWAP | Requests a swap and waits for it | 1 |
+| $31 | WAIT_BLANK | Waits for the next vertical blank | 1 |
+| $32 | SIGNAL | Sets IRQ_FLAGS bit 4 | 1 |
+
+Notes:
+- LINE_TO and POLYLINE start from the last point and leave it at their end, so linked
+  lines cost 4 bytes each. The queue holds roughly 500.
+- SHADE affects RECT and POLYGON. It mixes INK with a second colour in a 4x4 pattern:
+  0 is all INK and 16 is all second colour.
+- POLYGON covers triangles (count 3) and suits a ship's faces. The FPGA breaks it into
+  triangles.
+- COPY_RECT source page: 0 hidden, 1 visible. Flags bit 0: skip colour 0. Later stage.
+- MOVE_MEM and FILL_MEM use byte offsets 0-$3FFF and work in every mode. MOVE_MEM copies
+  from the lowest address up, which is right for scrolling text upwards.
+- Codes $10-$15 and COPY_RECT work in the bitmap modes only (2-4). CLEAR and COPY_PAGE
+  work in every mode. In the text and tile modes, CLEAR writes its value to every byte.
+- CLEAR in the bitmap modes, and drawing in general, leaves the sprite images alone. In
+  the tile mode CLEAR and COPY_PAGE affect the whole page, images included.
+- TARGET, INK, DRAW_OP, SHADE and CLIP stay set until changed. DRAW_CTRL 1 returns them to
+  hidden page, colour 1, set, plain ink and the whole screen.
+
+Example frame, as a list of commands: CLEAR, then for each visible face INK, SHADE and
+POLYGON, then SWAP and SIGNAL.
+
+### Later-stage commands (codes reserved)
+Built only after the commands above work and the real logic count is known. The planned
+order is face skipping, 3D points, circles, dashed lines. Software should check VERSION
+before using them.
+
+| Code | Command | Values | Bytes in total |
+|---|---|---|---|
+| $06 | CULL | 0 off, 1 skip faces turned away from the viewer | 2 |
+| $07 | DASH | 8-bit line pattern, $FF = solid | 2 |
+| $16 | CIRCLE | Centre X, Y, radius. Outline | 7 |
+| $17 | DISC | Centre X, Y, radius. Filled | 7 |
+| $40 | MATRIX | 9 rotation values, row by row | 19 |
+| $41 | POSITION | X, Y, Z of the object, relative to the viewer | 7 |
+| $42 | VIEW | Screen centre X, Y, and scale | 7 |
+| $43 | POINTS | First point number, count, then X, Y, Z for each | 3 + 6 per point |
+| $44 | POLY_POINTS | Count, then that many point numbers. Filled, convex only | 2 + 1 per point |
+| $45 | LINE_POINTS | Count, then that many point numbers, joined in order | 2 + 1 per point |
+
+- CULL affects POLYGON and POLY_POINTS. List each face's points clockwise as seen from
+  outside the object. A face whose points run anticlockwise on screen is skipped.
+- DASH affects LINE_TO, POLYLINE and LINE_POINTS. SHADE also affects DISC and POLY_POINTS.
+- All values are signed 16-bit, except counts and point numbers, which are bytes. MATRIX
+  values are fractions, with $4000 meaning 1.0.
+- POINTS turns each point by MATRIX, adds POSITION, then works out its place on screen:
+  centre X + X x scale / Z, and centre Y - Y x scale / Z. Z increases away from the viewer.
+- The card keeps the screen positions of 64 points, numbered 0-63.
+- A face or line using a point at or behind the viewer (Z of 0 or less) is skipped whole.
+- All the drawing commands here work in the bitmap modes only.
+- DRAW_CTRL 1 also sets CULL to off and DASH to solid.
+
+Example ship: MATRIX, POSITION and POINTS, then for each face INK, SHADE and POLY_POINTS.
+CULL and VIEW are set once at the start.
+
+## Maths: $9050
+| Address | Name | | Function |
+|---|---|---|---|
+| $9050-$9051 | MATH_A | RW | First number, signed 16-bit |
+| $9052-$9053 | MATH_B | RW | Second number, signed 16-bit |
+| $9054-$9057 | PRODUCT | R | A x B, signed 32-bit |
+| $9058-$9059 | MATH_C | RW | Divisor, signed 16-bit. Writing the high byte starts the divide |
+| $905A-$905B | QUOTIENT | R | (A x B) / C, signed 16-bit |
+| $905C | MATH_STATUS | R | Bit 7 divide busy, bit 6 result too big or divide by zero |
+
+- The product should be ready by the CPU's next instruction.
+- The divider is there because perspective needs a divide for every point, which is slow
+  on a 6502. It does "position x scale / distance" in one step. Estimated at
+  150-250 logic units and about 1 microsecond.
+
+## Flash disk: $9060
+| Address | Name | | Function | Reset |
+|---|---|---|---|---|
+| $9060-$9062 | FLASH_ADDR | RW | Address in the 4 MB flash | $000000 |
+| $9063 | FLASH_CMD | W | Starts a command, see below | - |
+| $9064 | FLASH_STATUS | R | Bit 7 busy, bit 6 last command failed, bit 5 unlocked | $00 |
+| $9065 | FLASH_UNLOCK | W | Write $A5 to allow one write or erase | - |
+| $9066 | FLASH_COUNT | RW | Command 4: number of 256-byte blocks, 1-64 | $01 |
+| $9067 | FLASH_DEST | RW | Command 4: first 256-byte block in the page, 0-63 | $00 |
+
+| FLASH_CMD | Action |
+|---|---|
+| 1 | Read 256 bytes into the buffer at $9300 |
+| 2 | Write the 256-byte buffer to flash. The area must be erased first |
+| 3 | Erase the 4 KB block containing the address |
+| 4 | Read straight into the hidden page, for pictures |
+
+- Commands 1, 2 and 4 ignore the low byte of the address, and move the address on past the
+  data when they finish. Command 3 leaves it alone.
+- Don't use the buffer while the busy bit is set.
+- The unlock step guards against a runaway program wiping the disk.
+- The FPGA can't write to the CPU's RAM, so programs are copied from the buffer by the CPU.
+
+$9070-$90FF is spare. So are the unlisted addresses in each group.
+
+## Palettes: $9100
+- 128 entries of 2 bytes: 8 palettes of 16 colours.
+- Each entry is RGB565, low byte first: bits 0-4 blue, 5-10 green, 11-15 red.
+- The FPGA loads default colours at power-up, so text is readable at once.
+
+## Sprite table: $9200
+32 sprites of 8 bytes. Sprite 0 is in front.
+
+| Byte | Use |
+|---|---|
+| 0 | X, low byte |
+| 1 | X, high byte. Signed, so sprites can enter from the left |
+| 2 | Y. 0-239, with 240-255 meaning -16 to -1 |
+| 3 | Image number, 0-31 |
+| 4 | Bits 0-2 palette, 3 flip left-right, 4 flip up-down, 5 behind the picture, 7 on |
+| 5-7 | Reserved |
+
+- Colour 0 is transparent. Each sprite pixel is 2x2 panel pixels in every mode.
+- X and Y are measured from the top left of the picture. In 160x200 mode, X still runs
+  0-319.
+- Update the table during vertical blank to avoid tearing.
+
+## Video memory layouts
+Offsets are within a 16 KB page. The window shows $0000-$1FFF as bank 0 and $2000-$3FFF
+as bank 1.
+
+| Mode | Layout |
+|---|---|
+| 40x25 text | Characters $0000 (1,000 bytes), colours $1000 (1,000) |
+| 100x30 text | Characters $0000 (3,000), colours $1000 (3,000) |
+| 320x200, 4 colours | 80 bytes per line, 4 pixels per byte, $0000-$3E7F |
+| 400x240, 2 colours | 50 bytes per line, 8 pixels per byte, $0000-$2EDF |
+| 160x200, 16 colours | 80 bytes per line, 2 pixels per byte, $0000-$3E7F |
+| Tiles | Map $0000 (2 KB), attributes $0800 (2 KB), tiles $1000 (8 KB) |
+
+- Text colour byte: bits 0-3 text, bits 4-7 background.
+- Bitmaps run left to right, top to bottom. The leftmost pixel is in the highest bits.
+- Tile map: 64 per row, 32 rows. Attribute bits 0-2 palette, 3 flip left-right, 4 flip
+  up-down, 5 in front of sprites.
+- Tiles and sprite images: 16 colours, 2 pixels per byte. A tile is 32 bytes and a sprite
+  image 128.
+- Sprite images are at $3000-$3FFF in every mode. With page swapping, both pages need a
+  copy.
+
+**Sprite limit:** the 320x200 and 160x200 pictures use all but 384
+bytes of a page, which overlaps most of the sprite images. Only images 29, 30 and 31 are
+free in those modes. The tile and 400x240 modes have all 32.
+
+## To decide
+- `CPU_SPEED`: the speeds, which depend on what the chip can run at.
+- `SOFT_RESET`: whether it also resets the card. Suggested: reset the registers and empty the drawing queue,
+  but keep video memory.
+- `MODE`: when a change takes effect. Suggested: at the next vertical blank.
+- `FLASH_DEST` and `FLASH_COUNT`: what happens when together they run past the end of the page. Suggested: the
+  command fails and sets bit 6 of `FLASH_STATUS`.

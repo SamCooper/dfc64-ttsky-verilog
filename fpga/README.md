@@ -5,11 +5,8 @@ A Sipeed Tang Nano 9K (Gowin GW1NR-9) is used in two ways over the life of the p
 1. **Test image (now).** The FPGA runs the DFC64 CPU itself, together with models of all the support
    hardware, so it replaces the chip and the support board. This tests the CPU on real hardware before
    the ASIC is fabricated. The rest of this page describes this image.
-2. **I/O and video board (planned).** Once the support PCB exists, the FPGA becomes a peripheral on the
-   real chip's bus: memory-mapped I/O for a PS/2 keyboard, and a memory-mapped video interface that uses
-   the Tang Nano's onboard RGB LCD interface to drive a 5-inch colour LCD. It will fill the I/O block
-   (`$6000`–`$7FFF`) and video RAM block (`$8000`–`$BFFF`) of the
-   [support board memory map](../docs/support-board.md#address-decoder-74hc138-and-74hc08).
+2. **I/O and video board (planned).** Once the support PCB exists, the FPGA becomes the I/O and video card on
+   the real chip's bus. See [I/O and video board](#io-and-video-board) at the end of this page.
 
 ## Folders
 
@@ -30,7 +27,7 @@ support board is modelled in the FPGA around it, in `fpga/src/`:
 | File | Role |
 |:--|:--|
 | `dfc64_fpga_full_harness.v` | Top level: clock divider, reset, address register, memory decode, and the CPU (`tt_um_samcooper_dfc64`) |
-| `latch.v` | One byte of the address register (behaves like a pair of 74HC163s, as on the support board), loaded by `LOAD_L_n`/`LOAD_H_n`, stepped by `ADDR_INC`, cleared by `ZP_CLR_n` |
+| `latch.v` | One byte of the address register (behaves like a pair of 74x163 counters, as on the support board), loaded by `LOAD_L_n`/`LOAD_H_n`, stepped by `ADDR_INC`, cleared by `ZP_CLR_n` |
 | `ram.v`, `rom.v` | 16 KB RAM and 32 KB ROM (the ROM is loaded from `build/out/rom.hex`) |
 | `mmio.v` | Memory-mapped UART registers |
 | `uart.v`, `transmitter.v`, `receiver.v`, `baudrate.v` | 115200-baud UART on the 27 MHz board clock |
@@ -145,3 +142,12 @@ build/make_rom.sh programs/hello.asm
 iverilog -g2012 -I../src -s tb -o build/out/sim.vvp test/tb.v src/*.v ../src/*.v
 vvp build/out/sim.vvp -fst
 ```
+
+## I/O and video board
+
+The planned second use of the FPGA is as the I/O and video card on the
+[support board](../docs/support-board.md): screen, drawing engine, keyboard, USB serial and flash disk. It is a
+paper design, and nothing has been built or synthesised.
+
+* **[Design](io-video-board.md):** display modes, drawing engine, program storage, resources, pins and build order.
+* **[Registers](registers.md):** the register map, drawing commands and video memory layouts.

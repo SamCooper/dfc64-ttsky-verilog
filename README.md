@@ -37,10 +37,10 @@ save and restore it, but `ADC` and `SBC` ignore it and always do binary arithmet
 | Instruction set | Done: all 151 official opcodes pass in RTL simulation |
 | Interrupts | Done: IRQ, NMI, BRK and RTI |
 | FPGA test image | Working: runs the Woz Monitor over the UART |
-| FPGA I/O and video board | Planned: PS/2 keyboard and 5-inch colour LCD, after the support board |
+| FPGA I/O and video board | In design: keyboard, 4.3-inch colour screen, drawing engine and flash disk |
 | Hardening | In progress: the design is temporarily set to 1×2 tiles while hardening is worked through |
 | Gate-level simulation | To do: run the full suite against the hardened netlist |
-| Support board | Planned: schematic and PCB to follow |
+| Support board | In design: schematic and PCB to follow |
 | Submission | To do |
 
 ## How it works
@@ -145,22 +145,24 @@ DFC64 needs three things around it, all running from the same clock as the chip:
   other pair of address strobes together, apart from `LOAD_L_n` with `ZP_CLR_n`.
 * **Memory.** RAM at the bottom of memory (zero page and stack), ROM at the top (vectors). The address
   comes from the address register, the data pins go to `uio[7:0]`, and `MEM_OE_n` and `MEM_WE_n` are
-  the output and write enables.
+  the output and write enables. `MEM_WE_n` can glitch just after the rising edge of `clk`, so combine it
+  with the clock (`MEM_WE_n` OR `clk`) to write only in the second half of the cycle.
 * **An address decoder.** It selects RAM, ROM or I/O from the upper address bits. The map is up to the
   board; the reference memory map is one example.
 
 The parts must run from the same supply voltage as the Tiny Tapeout I/O.
 
 **Example: the support board.** Any logic that behaves as above will do. The planned support board uses
-standard 74HC parts:
+standard 74LVC parts:
 
-* **Address register: 4× 74HC163 counters**, two for A7–A0 and two for A15–A8, with their data inputs on
+* **Address register: 4× 74LVC163 counters**, two for A7–A0 and two for A15–A8, with their data inputs on
   `uio[7:0]`. `LOAD_L_n` and `LOAD_H_n` drive `PE_n` of the low and high pair, `ADDR_INC` drives `CEP`
   of all four, and `ZP_CLR_n` drives `SR_n` of the high pair (`SR_n` of the low pair is tied high).
   `CET` of the lowest chip is tied high and each chip's `TC` feeds `CET` of the next, so an increment
   carries across all 16 bits.
-* **Address decoder: a 74HC138** on A15–A13, which splits memory into 8 KB blocks, with a 74HC08 to
-  merge blocks into larger chip selects.
+* **Address decoder: one 74LVC00** quad NAND gate on A15–A12, which selects RAM for `$0000`–`$8FFF` and ROM
+  for `$C000`–`$FFFF`. The I/O and video board decodes the space between them itself.
+* **Write gate: one 74LVC1G32** OR gate, which makes the RAM's write enable from `MEM_WE_n` and `clk`.
 
 ### Reference memory map
 
@@ -170,14 +172,15 @@ address decoder. The planned support board uses this map:
 
 | Address range | Size | Use |
 | :--- | :--- | :--- |
-| `$0000`–`$5FFF` | 24 KB | System RAM, including zero page and stack |
-| `$6000`–`$7FFF` | 8 KB | Memory-mapped I/O |
-| `$8000`–`$BFFF` | 16 KB | Video RAM (framebuffer) |
+| `$0000`–`$8FFF` | 36 KB | RAM, including zero page and stack |
+| `$9000`–`$97FF` | 2 KB | I/O registers |
+| `$9800`–`$9FFF` | 2 KB | Expansion cards |
+| `$A000`–`$BFFF` | 8 KB | Window into video memory |
 | `$C000`–`$FFFF` | 16 KB | ROM, including the vectors |
 
-On the planned board, the I/O and video RAM blocks are provided by the Tang Nano 9K FPGA board (PS/2
-keyboard and LCD video). The simulation tests use only RAM up to `$BFFF` and ROM from `$C000`. The
-FPGA test image, which stands in for the whole board, uses a simpler map of its own.
+On the planned board, the I/O registers and the video window are provided by the Tang Nano 9K FPGA board
+(keyboard, screen, serial port and flash disk). The simulation tests use a simpler map, with RAM up to
+`$BFFF` and ROM from `$C000`. The FPGA test image, which stands in for the whole board, uses a map of its own.
 
 ### Bringing it up
 
@@ -227,11 +230,12 @@ These support the ASIC; they aren't part of the Tiny Tapeout submission.
 * **[FPGA board](fpga/README.md).** A Tang Nano 9K with two roles. Now, a test image runs the
   unmodified CPU Verilog with the address register, RAM, ROM and a UART modelled around it, so it
   replaces the chip and the support board. It runs the Woz Monitor over a serial terminal, which shows
-  the CPU working on real hardware before fabrication. Later, once the support board exists, it becomes the board's I/O and video: a PS/2
-  keyboard interface and a memory-mapped video interface driving a 5-inch colour LCD.
+  the CPU working on real hardware before fabrication. Later, once the support board exists, it becomes
+  the board's I/O and video card, with a PS/2 keyboard, a 4.3-inch colour screen, a drawing engine and a
+  flash disk.
 * **[Support board](docs/support-board.md).** The planned PCB that will carry the chip, with the
-  address register and decoder built from 74HC parts, plus RAM, ROM and I/O. The design files will be
-  added here when ready.
+  address register and decoder built from 74LVC parts, plus RAM, ROM and the FPGA board. The KiCad files in
+  the repository are an earlier design.
 * **[Development notes](docs/development.md).** How the design is written and tested, how the control
   unit is generated, and how this documentation is built.
 

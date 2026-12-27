@@ -7,19 +7,21 @@ DFC64 needs three things around it, all running from the same clock as the chip:
   other pair of address strobes together, apart from `LOAD_L_n` with `ZP_CLR_n`.
 * **Memory.** RAM at the bottom of memory (zero page and stack), ROM at the top (vectors). The address
   comes from the address register, the data pins go to `uio[7:0]`, and `MEM_OE_n` and `MEM_WE_n` are
-  the output and write enables.
+  the output and write enables. `MEM_WE_n` can glitch just after the rising edge of `clk`, so combine it
+  with the clock (`MEM_WE_n` OR `clk`) to write only in the second half of the cycle.
 * **An address decoder.** It selects RAM, ROM or I/O from the upper address bits. The map is up to the
   board; the reference memory map is one example.
 
 The parts must run from the same supply voltage as the Tiny Tapeout I/O.
 
 **Example: the support board.** Any logic that behaves as above will do. The planned support board uses
-standard 74HC parts:
+standard 74LVC parts:
 
-* **Address register: 4× 74HC163 counters**, two for A7–A0 and two for A15–A8, with their data inputs on
+* **Address register: 4× 74LVC163 counters**, two for A7–A0 and two for A15–A8, with their data inputs on
   `uio[7:0]`. `LOAD_L_n` and `LOAD_H_n` drive `PE_n` of the low and high pair, `ADDR_INC` drives `CEP`
   of all four, and `ZP_CLR_n` drives `SR_n` of the high pair (`SR_n` of the low pair is tied high).
   `CET` of the lowest chip is tied high and each chip's `TC` feeds `CET` of the next, so an increment
   carries across all 16 bits.
-* **Address decoder: a 74HC138** on A15–A13, which splits memory into 8 KB blocks, with a 74HC08 to
-  merge blocks into larger chip selects.
+* **Address decoder: one 74LVC00** quad NAND gate on A15–A12, which selects RAM for `$0000`–`$8FFF` and ROM
+  for `$C000`–`$FFFF`. The I/O and video board decodes the space between them itself.
+* **Write gate: one 74LVC1G32** OR gate, which makes the RAM's write enable from `MEM_WE_n` and `clk`.

@@ -6,11 +6,12 @@ address decoder. The planned support board uses this map:
 
 | Address range | Size | Use |
 | :--- | :--- | :--- |
-| `$0000`–`$5FFF` | 24 KB | System RAM, including zero page and stack |
-| `$6000`–`$7FFF` | 8 KB | Memory-mapped I/O |
-| `$8000`–`$BFFF` | 16 KB | Video RAM (framebuffer) |
+| `$0000`–`$8FFF` | 36 KB | RAM, including zero page and stack |
+| `$9000`–`$97FF` | 2 KB | I/O registers |
+| `$9800`–`$9FFF` | 2 KB | Expansion cards |
+| `$A000`–`$BFFF` | 8 KB | Window into video memory |
 | `$C000`–`$FFFF` | 16 KB | ROM, including the vectors |
 
-On the planned board, the I/O and video RAM blocks are provided by the Tang Nano 9K FPGA board (PS/2
-keyboard and LCD video). The simulation tests use only RAM up to `$BFFF` and ROM from `$C000`. The
-FPGA test image, which stands in for the whole board, uses a simpler map of its own.
+On the planned board, the I/O registers and the video window are provided by the Tang Nano 9K FPGA board
+(keyboard, screen, serial port and flash disk). The simulation tests use a simpler map, with RAM up to
+`$BFFF` and ROM from `$C000`. The FPGA test image, which stands in for the whole board, uses a map of its own.

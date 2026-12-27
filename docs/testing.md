@@ -38,7 +38,7 @@ The models of the external hardware are in `test/mocks/`:
 
 * `latch_163.py`: the external address register, acting on `LOAD_L_n`, `LOAD_H_n`, `ADDR_INC` and
   `ZP_CLR_n` at the rising clock edge. It models the support board's implementation, four cascaded
-  74HC163 counters, including their priority (clear, then load, then count).
+  74x163 counters, including their priority (clear, then load, then count).
 * `sram.py`: 64 KB of memory addressed by the address register. It drives `uio_in` while `MEM_OE_n` is low and
   stores the byte on `uio_out` when `MEM_WE_n` rises. It records every read and write.
 
