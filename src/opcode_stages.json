@@ -8,15 +8,13 @@
             {"read_reg_sel1": "REG_SP", "write_reg_sel": "REG_ALE"},
             {"dec_sp": true, "read_reg_sel1": "REG_PCL", "write_reg_sel": "REG_MEM"},
             {"read_reg_sel1": "REG_SP", "write_reg_sel": "REG_ALE"},
-            {"dec_sp": true, "read_reg_sel1": "REG_SR", "write_reg_sel": "REG_MEM"},
-            {"flags_opcode": true, "pc_op": "PC_OP_BRN"},
+            {"dec_sp": true, "read_reg_sel1": "REG_SR", "write_reg_sel": "REG_MEM", "flags_opcode": true, "pc_op": "PC_OP_BRN"},
             {"read_reg_sel1": "REG_PCL", "write_reg_sel": "REG_ALE"},
             {"read_reg_sel1": "REG_PCH", "write_reg_sel": "REG_AHE"},
             {"read_reg_sel1": "REG_MEM", "write_reg_sel": "REG_IR_L"},
             {"al_inc": "true"},
             {"read_reg_sel1": "REG_MEM", "write_reg_sel": "REG_IR_H"},
-            {"pc_op": "PC_OP_BRN"},
-            {"uJump": "UJMP_SET_BREAK"}
+            {"pc_op": "PC_OP_BRN", "uJump": "UJMP_SET_BREAK"}
         ]},
         {"id": "OP_JMP_ABS", "stages": [
             {"uJump": "UJMP_FETCH", "pc_op": "PC_OP_BRN"}
@@ -37,8 +35,7 @@
             {"read_reg_sel1": "REG_ONE", "write_reg_sel": "REG_AHE"},
             {"dec_sp": true, "read_reg_sel1": "REG_PCH", "write_reg_sel": "REG_MEM"},
             {"read_reg_sel1": "REG_SP", "write_reg_sel": "REG_ALE"},
-            {"dec_sp": true, "read_reg_sel1": "REG_PCL", "write_reg_sel": "REG_MEM"},
-            {"uJump": "UJMP_FETCH", "pc_op": "PC_OP_BRN"}
+            {"uJump": "UJMP_FETCH", "dec_sp": true, "read_reg_sel1": "REG_PCL", "write_reg_sel": "REG_MEM", "pc_op": "PC_OP_BRN"}
         ]},
         {"id": "OP_RTS_IMP", "stages": [
             {"read_reg_sel1": "REG_SP", "read_reg_sel2": "REG_ONE", "write_reg_sel": "REG_SP"},

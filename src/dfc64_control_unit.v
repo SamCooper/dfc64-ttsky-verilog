@@ -119,15 +119,13 @@ module dfc64_control_unit (
             {OP_BRK_IMP, 4'b0} + 12'h14: current_micro_word = {UJMP_STEP,       ALU_OP_ADD, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, PC_OP_NOP, REG_SP,   REG_ZERO, REG_ALE};
             {OP_BRK_IMP, 4'b0} + 12'h15: current_micro_word = {UJMP_STEP,       ALU_OP_ADD, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b1, PC_OP_NOP, REG_PCL,  REG_ZERO, REG_MEM};
             {OP_BRK_IMP, 4'b0} + 12'h16: current_micro_word = {UJMP_STEP,       ALU_OP_ADD, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, PC_OP_NOP, REG_SP,   REG_ZERO, REG_ALE};
-            {OP_BRK_IMP, 4'b0} + 12'h17: current_micro_word = {UJMP_STEP,       ALU_OP_ADD, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b1, PC_OP_NOP, REG_SR,   REG_ZERO, REG_MEM};
-            {OP_BRK_IMP, 4'b0} + 12'h18: current_micro_word = {UJMP_STEP,       ALU_OP_ADD, 1'b0, 1'b1, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, PC_OP_BRN, REG_ZERO, REG_ZERO, REG_ZERO};
-            {OP_BRK_IMP, 4'b0} + 12'h19: current_micro_word = {UJMP_STEP,       ALU_OP_ADD, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, PC_OP_NOP, REG_PCL,  REG_ZERO, REG_ALE};
-            {OP_BRK_IMP, 4'b0} + 12'h1a: current_micro_word = {UJMP_STEP,       ALU_OP_ADD, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, PC_OP_NOP, REG_PCH,  REG_ZERO, REG_AHE};
-            {OP_BRK_IMP, 4'b0} + 12'h1b: current_micro_word = {UJMP_STEP,       ALU_OP_ADD, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, PC_OP_NOP, REG_MEM,  REG_ZERO, REG_IR_L};
-            {OP_BRK_IMP, 4'b0} + 12'h1c: current_micro_word = {UJMP_STEP,       ALU_OP_ADD, 1'b0, 1'b0, 1'b0, 1'b0, 1'b1, 1'b0, 1'b0, PC_OP_NOP, REG_ZERO, REG_ZERO, REG_ZERO};
-            {OP_BRK_IMP, 4'b0} + 12'h1d: current_micro_word = {UJMP_STEP,       ALU_OP_ADD, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, PC_OP_NOP, REG_MEM,  REG_ZERO, REG_IR_H};
-            {OP_BRK_IMP, 4'b0} + 12'h1e: current_micro_word = {UJMP_STEP,       ALU_OP_ADD, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, PC_OP_BRN, REG_ZERO, REG_ZERO, REG_ZERO};
-            {OP_BRK_IMP, 4'b0} + 12'h1f: current_micro_word = {UJMP_SET_BREAK,  ALU_OP_ADD, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, PC_OP_NOP, REG_ZERO, REG_ZERO, REG_ZERO};
+            {OP_BRK_IMP, 4'b0} + 12'h17: current_micro_word = {UJMP_STEP,       ALU_OP_ADD, 1'b0, 1'b1, 1'b0, 1'b0, 1'b0, 1'b0, 1'b1, PC_OP_BRN, REG_SR,   REG_ZERO, REG_MEM};
+            {OP_BRK_IMP, 4'b0} + 12'h18: current_micro_word = {UJMP_STEP,       ALU_OP_ADD, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, PC_OP_NOP, REG_PCL,  REG_ZERO, REG_ALE};
+            {OP_BRK_IMP, 4'b0} + 12'h19: current_micro_word = {UJMP_STEP,       ALU_OP_ADD, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, PC_OP_NOP, REG_PCH,  REG_ZERO, REG_AHE};
+            {OP_BRK_IMP, 4'b0} + 12'h1a: current_micro_word = {UJMP_STEP,       ALU_OP_ADD, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, PC_OP_NOP, REG_MEM,  REG_ZERO, REG_IR_L};
+            {OP_BRK_IMP, 4'b0} + 12'h1b: current_micro_word = {UJMP_STEP,       ALU_OP_ADD, 1'b0, 1'b0, 1'b0, 1'b0, 1'b1, 1'b0, 1'b0, PC_OP_NOP, REG_ZERO, REG_ZERO, REG_ZERO};
+            {OP_BRK_IMP, 4'b0} + 12'h1c: current_micro_word = {UJMP_STEP,       ALU_OP_ADD, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, PC_OP_NOP, REG_MEM,  REG_ZERO, REG_IR_H};
+            {OP_BRK_IMP, 4'b0} + 12'h1d: current_micro_word = {UJMP_SET_BREAK,  ALU_OP_ADD, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, PC_OP_BRN, REG_ZERO, REG_ZERO, REG_ZERO};
 
             // OP_JMP_ABS
             {OP_JMP_ABS, 4'b0} + 12'h10: current_micro_word = {UJMP_FETCH,      ALU_OP_ADD, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, PC_OP_BRN, REG_ZERO, REG_ZERO, REG_ZERO};
@@ -148,8 +146,7 @@ module dfc64_control_unit (
             {OP_JSR_ABS, 4'b0} + 12'h11: current_micro_word = {UJMP_STEP,       ALU_OP_ADD, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, PC_OP_NOP, REG_ONE,  REG_ZERO, REG_AHE};
             {OP_JSR_ABS, 4'b0} + 12'h12: current_micro_word = {UJMP_STEP,       ALU_OP_ADD, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b1, PC_OP_NOP, REG_PCH,  REG_ZERO, REG_MEM};
             {OP_JSR_ABS, 4'b0} + 12'h13: current_micro_word = {UJMP_STEP,       ALU_OP_ADD, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, PC_OP_NOP, REG_SP,   REG_ZERO, REG_ALE};
-            {OP_JSR_ABS, 4'b0} + 12'h14: current_micro_word = {UJMP_STEP,       ALU_OP_ADD, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b1, PC_OP_NOP, REG_PCL,  REG_ZERO, REG_MEM};
-            {OP_JSR_ABS, 4'b0} + 12'h15: current_micro_word = {UJMP_FETCH,      ALU_OP_ADD, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, PC_OP_BRN, REG_ZERO, REG_ZERO, REG_ZERO};
+            {OP_JSR_ABS, 4'b0} + 12'h14: current_micro_word = {UJMP_FETCH,      ALU_OP_ADD, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b1, PC_OP_BRN, REG_PCL,  REG_ZERO, REG_MEM};
 
             // OP_RTS_IMP
             {OP_RTS_IMP, 4'b0} + 12'h10: current_micro_word = {UJMP_STEP,       ALU_OP_ADD, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, PC_OP_NOP, REG_SP,   REG_ONE,  REG_SP};

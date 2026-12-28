@@ -1,5 +1,5 @@
 {
-    "00": {"id": "OP_BRK_IMP", "cycles": 21},
+    "00": {"id": "OP_BRK_IMP", "cycles": 19},
     "01": {"id": "OP_ORA_IND_X", "cycles": 12},
     "05": {"id": "OP_ORA_ZP", "cycles": 7},
     "06": {"id": "OP_ASL_ZP", "cycles": 8},
@@ -16,7 +16,7 @@
     "19": {"id": "OP_ORA_ABS_Y", "cycles": 10},
     "1D": {"id": "OP_ORA_ABS_X", "cycles": 10},
     "1E": {"id": "OP_ASL_ABS_X", "cycles": 11},
-    "20": {"id": "OP_JSR_ABS", "cycles": 13},
+    "20": {"id": "OP_JSR_ABS", "cycles": 12},
     "21": {"id": "OP_AND_IND_X", "cycles": 12},
     "24": {"id": "OP_BIT_ZP", "cycles": 7},
     "25": {"id": "OP_AND_ZP", "cycles": 7},

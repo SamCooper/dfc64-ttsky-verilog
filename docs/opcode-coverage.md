@@ -724,7 +724,7 @@ Flags affected: `-`
 
 | Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
-| [x] | $20 | absolute | `JSR oper` | 3 | 6 | 13 | [jsr.asm](../test/asm_tests/jsr.asm) / [jsr.json](../test/asm_tests/jsr.json) |
+| [x] | $20 | absolute | `JSR oper` | 3 | 6 | 12 | [jsr.asm](../test/asm_tests/jsr.asm) / [jsr.json](../test/asm_tests/jsr.json) |
 
 #### RTS: Return from Subroutine
 
@@ -750,7 +750,7 @@ Flags affected: `I=1`
 
 | Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
-| [x] | $00 | implied | `BRK` | 1 | 7 | 21 | [brk.asm](../test/asm_tests/brk.asm) / [brk.json](../test/asm_tests/brk.json) |
+| [x] | $00 | implied | `BRK` | 1 | 7 | 19 | [brk.asm](../test/asm_tests/brk.asm) / [brk.json](../test/asm_tests/brk.json) |
 
 #### RTI: Return from Interrupt
 
