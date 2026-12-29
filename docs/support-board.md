@@ -59,11 +59,12 @@ those ranges, and never answers at `$9800`–`$9FFF`.
 
 ## Memory
 
-| | RAM | ROM (proposed) |
+| | RAM | ROM |
 |:--|:--|:--|
-| Part | CY62128EV30LL-45SXI | SST39VF010-70-4I-NHE flash, in a PLCC-32 socket |
+| Part | CY62128EV30LL-45SXI | SST39LF010-55-4C-NHE flash, in a PLCC-32 socket |
 | Size | 128K × 8, of which 36 KB is used | 128K × 8, as eight 16 KB images chosen by jumpers |
-| Access time | 45 ns | 70 ns |
+| Access time | 45 ns | 55 ns |
+| Supply | 2.2–3.6 V | 3.0–3.6 V |
 | Upper address pins | A16 to ground through a jumper | A14–A16 set by jumpers, not by the CPU |
 | Chip enable | `CE1` and `CE2` from the decoder | `ROM_CE_n` |
 | Output enable | `MEM_OE_n` | `MEM_OE_n` |
@@ -74,7 +75,8 @@ those ranges, and never answers at `$9800`–`$9FFF`.
 * **RAM jumper:** the A16 jumper lets the other half of the chip be reached later.
 * **ROM programming:** done out of the board, in a programmer with a PLCC-32 adapter. Each image starts at
   `$C000` and has the vectors in its last 6 bytes.
-* **ROM part:** don't buy the SST39SF010A, which is a 5 V part.
+* **ROM part:** the LF version is the fast one. The SST39VF010 is slower (70 ns), and the SST39SF010A is a 5 V part:
+  don't buy that one. The `4C` in the part number is the commercial temperature grade.
 
 ### RAM write enable
 
@@ -82,7 +84,7 @@ those ranges, and never answers at `$9800`–`$9FFF`.
 the CPU, so it can glitch just after the rising edge of `CLK`, while the address and chip selects are still
 settling. The gate allows a write only in the second half of the clock, while `CLK` is low.
 
-* The RAM needs a write pulse of at least 35 ns. At 8 MHz with an even clock it gets 62.5 ns.
+* The RAM needs a write pulse of at least 35 ns. At 8.44 MHz with an even clock it gets 59 ns.
 * The CPU's write data must be valid at least 25 ns before `CLK` rises.
 * The practical limit is about 11 MHz, allowing 10 ns of margin.
 * `MEM_OE_n` stays high in write cycles: no microcode step reads and writes together.
@@ -102,24 +104,27 @@ final value depends on the read timing below. Expansion cards should fit their o
 
 ### Read timing
 
-A read gets one clock, 125 ns at 8 MHz. With the 70 ns ROM, that is spent roughly as follows:
+The fastest [CPU clock](../fpga/io-video-board.md#clocks) is 8.44 MHz, which gives a read one clock of 118.5 ns.
+With the 55 ns ROM, that is spent roughly as follows:
 
 | Step | Time |
 |:--|:--|
 | Address counters change and the chip select settles | 20 ns |
-| ROM access | 70 ns |
+| ROM access | 55 ns |
 | Chip's pads, and the path through the CPU's ALU to its registers | 25 ns |
-| Margin | 10 ns |
+| Margin | 18 ns |
 
-8 MHz is therefore close to the limit with this ROM. The SST39LF010 is a faster version of the same
-part, and needs 3.0–3.6 V. With 74HC parts at 3.3 V the first step would take about 90 ns, which is too slow
-for 8 MHz.
+The chip's own delay is the least certain figure, so check the top speed on the real board. The next speed down,
+4.22 MHz, gives a clock of 237 ns.
+
+* **70 ns ROM:** the SST39VF010 would leave only about 3 ns at the top speed. It is fine at 4.22 MHz.
+* **74HC logic:** at 3.3 V the first step would take about 90 ns, which is too slow for the top speed.
 
 ## Clock, reset and design selection
 
 The FPGA provides all three:
 
-* **Clock:** adjustable, with slow and single-step modes.
+* **Clock:** four speeds from 1.05 to 8.44 MHz, starting at the slowest, plus single-step.
 * **Reset:** a resistor of about 10 kΩ to ground holds the CPU in reset while the FPGA configures. One of the
   Tang Nano's buttons is the reset button. Check that nothing on the Tang Nano pulls the reset pin high.
 * **Design selection:** the FPGA steps the Tiny Tapeout chip to the DFC64 design at power-up, through a one-way
@@ -205,6 +210,23 @@ loses contact the current stays inside that range. Test with a dummy load before
 must stay low so that the Tang Nano's own backlight driver stays off. That it does this is assumed from the pin's
 name (`RGB_BL`).
 
+Fit a jumper that disables the backlight driver. With no panel connected, its output could rise to its protection
+limit, possibly over 30 V, on the empty connector.
+
+### Keeping HDMI possible
+
+The panel is the planned display. These points only keep the Tang Nano's HDMI port usable later, with the panel
+unplugged and the backlight jumper set to off. HDMI shares FPGA pins 68–75 with the panel, and nothing else uses them.
+
+* **Resistors at the header:** put the 33 Ω series resistors for pins 68–75 right at the Tang Nano's header pins, with
+  no more than a few millimetres of trace before them. Use separate resistors for these 8, not 4-way arrays, so that
+  they can be removed if the traces spoil the HDMI signal.
+* **Colour links on the panel side:** join the panel's unused low colour bits to the top bits after the resistors, not
+  before.
+* **Board edge:** put the HDMI end of the Tang Nano at the edge of the board, with room for the plug.
+
+**Never use HDMI with the panel plugged in.**
+
 ## Markings
 
 The silkscreen for the I/O and video card, in capitals and with these line breaks:
@@ -226,12 +248,13 @@ ENGINE II
 
 The year is deliberate. Always print the name in full, never shortened or with one word per line.
 
-## Checks before layout and power-up
+## Checks
 
 * **Panel contacts:** find which side of the FPC they are on. They are expected on the display side, but the
   datasheet text doesn't say.
+* **Top CPU speed:** once the board runs, check that reads are reliable at 8.44 MHz.
 * **Panel supply:** check that the 3.3 V supply doesn't run high, as 3.3 V is the top of the panel's normal range.
-* **Pixel clock:** check that about 33 MHz suits the panel (ST7262 datasheet). The panel's datasheet text gave no
+* **Pixel clock:** check that 33.75 MHz suits the panel (ST7262 datasheet). The panel's datasheet text gave no
   signal timings.
 * **Flash pins:** trace FPGA pins 59–62 to the flash chip on the
   [Tang Nano schematic](https://dl.sipeed.com/fileList/TANG/Nano%209K/2_Schematic/Tang_nano_9K_3674_schematics.pdf).
@@ -245,7 +268,6 @@ The year is deliberate. Always print the name in full, never shortened or with o
 * **Breakout board:** the plan is to use Tiny Tapeout's, but the connection waits for the version for this run. For
   reference only, the SkyWater breakout v3.2 used two Hirose DF12NB 0.5 mm sockets underneath, needed only 3.3 V,
   and had 1 kΩ pull-downs on `ctrl_ena` and `ctrl_sel_rst_n`.
-* **CPU clock speeds:** once the chip's maximum is known.
 * **Data bus resistor value.**
 
 ## References

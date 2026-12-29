@@ -17,7 +17,7 @@ built, and addresses can change until the CPU chip goes to fabrication.
 
 ## General rules
 - R = read, W = write, RW = both. Unused bits read as 0 and should be written as 0.
-- **Reads never change anything.** Queues move on only when a "next" register is written.
+- **Reads never change anything, except SER_RX ($9022).** The keyboard queue moves on only when KEY_NEXT is written.
 - Multi-byte values are low byte first. Write low, then high: the pair takes effect when
   the high byte is written. This doesn't apply to the sprite table.
 - The DFC64 makes no extra reads or writes (checked in the microcode), unlike an original
@@ -33,7 +33,7 @@ built, and addresses can change until the CPU chip goes to fabrication.
 | $9003 | VERSION | R | FPGA design version | - |
 | $9004 | IRQ_FLAGS | RW | Pending events. Write 1 to a bit to clear it | $00 |
 | $9005 | IRQ_ENABLE | RW | Which events interrupt the CPU | $00 |
-| $9006 | CPU_SPEED | RW | Bits 0-2: speed setting. Values to be decided | slowest |
+| $9006 | CPU_SPEED | RW | Bits 0-2: speed setting, see below | $00 |
 | $9007 | SOFT_RESET | W | Write $A5 to reset the CPU | - |
 | $9008 | TIMER | RW | Repeating timer, 1-255 ms. 0 = off | $00 |
 | $9009 | FRAME | R | Counts up once per frame, wraps at 255 | $00 |
@@ -50,6 +50,18 @@ IRQ_FLAGS and IRQ_ENABLE bits:
 | 5 | Flash operation finished |
 | 6 | Timer |
 | 7 | IRQ_FLAGS only, read only: an enabled event is pending |
+
+CPU_SPEED values. Each is the 33.75 MHz pixel clock, divided:
+
+| Value | Divide by | CPU clock |
+|---|---|---|
+| 0 | 32 | 1.05 MHz |
+| 1 | 16 | 2.11 MHz |
+| 2 | 8 | 4.22 MHz |
+| 3 | 4 | 8.44 MHz |
+| 4-7 | | Unused |
+
+Whether 3 is usable depends on the [read timing](../docs/support-board.md#read-timing) of the real board.
 
 Single-stepping isn't a register, because a stopped CPU couldn't restart itself. Use a
 Tang Nano button or USB serial commands handled by the FPGA.
@@ -71,12 +83,19 @@ logic and lets software choose the layout, such as UK or US.
 ## USB serial: $9020
 | Address | Name | | Function | Reset |
 |---|---|---|---|---|
-| $9020 | SER_DATA | RW | Read: oldest received byte. Write: send a byte | - |
-| $9021 | SER_STATUS | RW | See below. Any write clears the overflow bit | $40 |
-| $9022 | SER_NEXT | W | Any write drops the oldest received byte | - |
+| $9020 | SER_TX | W | Sends a byte | - |
+| $9021 | SER_BUSY | R | Bit 7 set while still sending. $00 when ready | $00 |
+| $9022 | SER_RX | R | Received byte. **Reading it frees the receive buffer** | - |
+| $9023 | SER_READY | R | Bit 7 set when a byte is waiting. $00 when there is nothing | $00 |
 
-SER_STATUS: bit 7 byte available, bit 6 ready to send, bit 5 receive queue overflowed.
-Speed is fixed at 115,200 baud. At 8 MHz that leaves about 690 CPU clocks per byte.
+These are the same as the UART registers in the [test image](README.md#memory-map), so its programs run unchanged.
+
+- Check SER_BUSY before writing SER_TX. A byte written while still sending is lost.
+- Check SER_READY before reading SER_RX, and read SER_RX only once per byte.
+- Two received bytes can be held. If a third arrives before SER_RX is read, it replaces the second. Nothing reports
+  the loss.
+- Speed is fixed at 115,200 baud. That leaves about 730 CPU clocks per byte at 8.44 MHz, but only about 90
+  at the reset speed of 1.05 MHz. Raise CPU_SPEED before receiving a lot of data, or have the sender leave gaps.
 
 ## Display: $9030
 | Address | Name | | Function | Reset |
@@ -253,7 +272,36 @@ CULL and VIEW are set once at the start.
 - The unlock step guards against a runaway program wiping the disk.
 - The FPGA can't write to the CPU's RAM, so programs are copied from the buffer by the CPU.
 
-$9070-$90FF is spare. So are the unlisted addresses in each group.
+## Performance counter: $9070
+| Address | Name | | Function | Reset |
+|---|---|---|---|---|
+| $9070 | PERF_CTRL | RW | See below | $00 |
+| $9074-$9077 | PERF_COUNT | R | The count, unsigned 32-bit | $00000000 |
+
+PERF_CTRL bits:
+
+| Bit | Use |
+|---|---|
+| 0 | 1 = count, 0 = stop and hold the count |
+| 1 | What to count: 0 = CPU clocks, 1 = microseconds |
+| 2 | Write 1 to clear the count and the overflow bit. Reads as 0 |
+| 7 | Read only: the count has overflowed and wrapped to 0 |
+
+| Action | CPU clocks | Microseconds |
+|---|---|---|
+| Clear and start | $05 | $07 |
+| Stop | $00 | $02 |
+| Carry on from the held count | $01 | $03 |
+
+- CPU clocks measure how efficient the code is, whatever the clock speed. Microseconds measure real time, so they
+  also show the effect of CPU_SPEED.
+- Stop the count before reading it, as the four bytes could otherwise come from different moments. Clear it when
+  changing what it counts.
+- Stopping and carrying on leaves work such as printing out of a measurement.
+- The instructions that start and stop the count add a small fixed amount. Time an empty section once and subtract it.
+- It overflows after about 9 minutes of CPU clocks at 8 MHz, or 71 minutes of microseconds.
+
+$9078-$90FF is spare. So are the unlisted addresses in each group.
 
 ## Palettes: $9100
 - 128 entries of 2 bytes: 8 palettes of 16 colours.
@@ -304,7 +352,6 @@ bytes of a page, which overlaps most of the sprite images. Only images 29, 30 an
 free in those modes. The tile and 400x240 modes have all 32.
 
 ## To decide
-- `CPU_SPEED`: the speeds, which depend on what the chip can run at.
 - `SOFT_RESET`: whether it also resets the card. Suggested: reset the registers and empty the drawing queue,
   but keep video memory.
 - `MODE`: when a change takes effect. Suggested: at the next vertical blank.

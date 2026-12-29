@@ -10,6 +10,12 @@ module mmio (
     output reg [7:0] value_out
 );
 
+    localparam REG_MASK  = 16'hFFF0;
+    localparam SER_TX    = 16'h9020;
+    localparam SER_BUSY  = 16'h9021;
+    localparam SER_RX    = 16'h9022;
+    localparam SER_READY = 16'h9023;
+
     reg [7:0] trans_out;
     reg       trans_en = 1'b1; // Active-LOW: must not start low, or a stray byte is sent
 
@@ -51,7 +57,7 @@ module mmio (
 
     // The CPU side flips recv_taken when it reads a character. A level change
     // crosses safely between the clocks, however different their speeds are.
-    wire recv_read = !mem_read_n && address == 16'h7F02;
+    wire recv_read = !mem_read_n && address == SER_RX;
     reg recv_reading = 1'b0;
     reg recv_taken = 1'b0;
     reg [2:0] recv_taken_s = 3'b000;
@@ -77,31 +83,30 @@ module mmio (
         trans_en <= 1;
         recv_flag_s <= {recv_flag_s[0], recv_flag};
 
-        // Tell the receive logic once per read of $7F02, at the end of the read
         recv_reading <= recv_read;
         if (recv_read && !recv_reading) begin
             recv_taken <= ~recv_taken;
         end
 
         if (!ram_write_n) begin
-            if (address == 16'h7F00) begin
+            if (address == SER_TX) begin
                 trans_out <= value_in;
                 trans_en <= 0;
             end
         end
     end
 
-    wire mimo_out = !mem_read_n && address[15:14] == 2'b01;
+    wire reg_out = !mem_read_n && (address & REG_MASK) == SER_TX;
 
     always @(*) begin
         value_out = 8'h00;
-        if (mimo_out) begin
-        case (address)
-            16'h7F01: value_out = (tx_busy == 0 ? 8'h00 : 8'b10000000);
-            16'h7F02: value_out = recv_reg;
-            16'h7F03: value_out = (recv_flag_s[1] == 0 ? 8'h00 : 8'b10000000);  // bit 7 set = character waiting
-            default: value_out = 8'b0;
-        endcase
+        if (reg_out) begin
+            case (address)
+                SER_BUSY:  value_out = (tx_busy == 0 ? 8'h00 : 8'b10000000);
+                SER_RX:    value_out = recv_reg;
+                SER_READY: value_out = (recv_flag_s[1] == 0 ? 8'h00 : 8'b10000000);  // bit 7 set = character waiting
+                default: value_out = 8'b0;
+            endcase
         end
     end
 

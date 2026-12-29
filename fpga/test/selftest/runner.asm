@@ -1,21 +1,28 @@
 ; Runs every test program in the table that gen_selftest.py builds, checks the RAM each one
 ; leaves behind, and reports over the UART. gen_selftest.py copies this file into
-; selftest.asm and adds the test programs, the table and the vectors.
+; selftest.asm and adds the test programs, the table and the vectors. The programs are packed in
+; the ROM and are unpacked into RAM from $4000 before the first test.
 ;
 ; For each test:
 ;   1. print its number and name (so if the CPU hangs, the last name printed is the culprit)
-;   2. clear the zero page and stack, then jump to the test; it ends with JMP selftest_done
+;   2. clear the zero page and stack, start the performance counter, then jump to the test; it
+;      ends with JMP selftest_done, which stops the counter
 ;   3. copy the zero page and stack to SHADOW, because the checks below need both
 ;   4. compare each expected byte, then clear it
 ;   5. check that the pages the test uses are now all zero, so stray writes are caught too
 ;
 ; Table record: name, 0, entry address, BRK handler address,
 ;               expected bytes as (address high, address low, value)..., 0,
-;               pages to check (address high)..., 0
+;               other pages to check (address high)..., 0
 ; The table ends with an empty name.
+;
+; The counter isn't cleared between tests, so at the end it holds the CPU clocks of all of them,
+; without the printing and checking.
 
-UART_TX   = $7F00       ; write: send a byte
-UART_BUSY = $7F01       ; read:  0 = ready, bit 7 set = still sending
+UART_TX   = $9020       ; write: send a byte
+UART_BUSY = $9021       ; read:  0 = ready, bit 7 set = still sending
+PERF_CTRL = $9070       ; write: 4 = clear, 1 = count CPU clocks, 0 = stop
+PERF_COUNT = $9074      ; read:  the count, 4 bytes, low byte first
 
 SHADOW    = $3800       ; copy of $0000-$01FF after a test
 v_entry   = $3A00       ; these survive while a test runs; no test uses $3800-$3AFF
@@ -33,8 +40,17 @@ errs      = $0A         ; wrong bytes found in this test
 num       = $0B
 lead      = $0C
 save_y    = $0D
+count     = $0E         ; 4 bytes
+dst       = pp          ; while unpacking
+sum       = want        ; 2 bytes, while checking the unpacked programs
 
 MAX_LINES = 4           ; wrong bytes listed per test
+
+; Every test ends here. It comes first, so that its address is known when the tests are packed.
+selftest_done:
+        lda #$00
+        sta PERF_CTRL
+        jmp check_test
 
 reset:
         sei
@@ -61,6 +77,16 @@ clear_ram:
         lda #<msg_title
         ldy #>msg_title
         jsr print
+        jsr unpack
+        jsr check_programs
+        beq programs_ok
+        lda #<msg_ram
+        ldy #>msg_ram
+        jsr print
+        jmp stop
+programs_ok:
+        lda #$04
+        sta PERF_CTRL
         lda #<table
         sta tp
         lda #>table
@@ -118,11 +144,13 @@ clear_low:
         inx
         bne clear_low
         tay
+        lda #$01
+        sta PERF_CTRL
         jmp (v_entry)
 
-; ----------------------------------------------------------------- every test ends here
+; ----------------------------------------------------------------- check what the test left
 
-selftest_done:
+check_test:
         cld
         ldx #$00
 copy_low:
@@ -169,6 +197,11 @@ bytes_done:
         lda #$01
         jsr advance
 
+        lda #>SHADOW            ; the zero page and stack: every test uses them
+        sta pp+1
+        jsr scan_page
+        inc pp+1
+        jsr scan_page
 check_page:
         ldy #$00
         lda (tp),y
@@ -222,6 +255,13 @@ sweep_next:
         jsr print
 
 result:
+        lda #<msg_clocks
+        ldy #>msg_clocks
+        jsr print
+        jsr print_count
+        lda #<msg_newline
+        ldy #>msg_newline
+        jsr print
         lda v_failed
         ora errs
         bne result_fail
@@ -242,6 +282,140 @@ stop:
         jmp stop
 
 ; ----------------------------------------------------------------- subroutines
+
+; Unpack the test programs from `packed` to RAM. A control byte says what follows:
+;   $00      the end
+;   $01-$7F  that many bytes to copy
+;   $80-$FF  the address of (control - $7D) bytes, already unpacked, to copy again
+unpack:
+        lda #<packed
+        sta tp
+        lda #>packed
+        sta tp+1
+        lda #<PROGRAMS
+        sta dst
+        lda #>PROGRAMS
+        sta dst+1
+unpack_next:
+        jsr unpack_read
+        tax
+        beq unpack_end
+        bmi unpack_again
+unpack_copy:
+        jsr unpack_read
+        jsr unpack_write
+        dex
+        bne unpack_copy
+        beq unpack_next         ; always
+unpack_again:
+        sec
+        sbc #$7D
+        tax
+        jsr unpack_read
+        sta sptr
+        jsr unpack_read
+        sta sptr+1
+unpack_repeat:
+        ldy #$00
+        lda (sptr),y
+        inc sptr
+        bne unpack_same_page
+        inc sptr+1
+unpack_same_page:
+        jsr unpack_write
+        dex
+        bne unpack_repeat
+        beq unpack_next         ; always
+unpack_read:
+        ldy #$00
+        lda (tp),y
+        inc tp
+        bne unpack_end
+        inc tp+1
+unpack_end:
+        rts
+unpack_write:
+        ldy #$00
+        sta (dst),y
+        inc dst
+        bne unpack_end
+        inc dst+1
+        rts
+
+; Add up the unpacked programs, up to dst. Returns Z set if the sum is right.
+check_programs:
+        lda #<PROGRAMS
+        sta sptr
+        lda #>PROGRAMS
+        sta sptr+1
+        ldy #$00
+        sty sum
+        sty sum+1
+check_add:
+        lda (sptr),y
+        clc
+        adc sum
+        sta sum
+        bcc check_no_carry
+        inc sum+1
+check_no_carry:
+        inc sptr
+        bne check_more
+        inc sptr+1
+check_more:
+        lda sptr
+        cmp dst
+        bne check_add
+        lda sptr+1
+        cmp dst+1
+        bne check_add
+        lda sum
+        cmp #<PROGRAMS_SUM
+        bne check_end
+        lda sum+1
+        cmp #>PROGRAMS_SUM
+check_end:
+        rts
+
+; Print the performance counter in decimal: divide by 10 until nothing is left, then print the
+; remainders in reverse.
+print_count:
+        ldx #$03
+read_count:
+        lda PERF_COUNT,x
+        sta count,x
+        dex
+        bpl read_count
+        inx                     ; X = number of digits
+count_digit:
+        lda #$00
+        ldy #32
+count_bit:
+        asl count
+        rol count+1
+        rol count+2
+        rol count+3
+        rol a
+        cmp #10
+        bcc count_bit_done
+        sbc #10
+        inc count
+count_bit_done:
+        dey
+        bne count_bit
+        pha
+        inx
+        lda count
+        ora count+1
+        ora count+2
+        ora count+3
+        bne count_digit
+count_print:
+        pla
+        jsr print_digit
+        dex
+        bne count_print
+        rts
 
 ; Check that the page at pp+1 is all zero; report and clear anything that is not.
 scan_page:
@@ -417,5 +591,9 @@ msg_newline:
         .byte 13, 10, 0
 msg_sweep:
         .byte "stray writes ", 0
+msg_ram:
+        .byte "RESULT: FAIL, the RAM from $4000 does not hold the test programs", 13, 10, 0
+msg_clocks:
+        .byte "CPU clocks in the tests: ", 0
 msg_fail:
         .byte "RESULT: FAIL, ", 0

@@ -2,25 +2,35 @@
 ; Runs the 153 programs of test/asm_tests/ and reports over the UART.
 ; See fpga/README.md.
 
-        .org $8000
+PROGRAMS = $4000        ; where the test programs run
+PROGRAMS_SUM = $B1C1    ; the sum of their bytes
+
+        .org $C000
 ; Runs every test program in the table that gen_selftest.py builds, checks the RAM each one
 ; leaves behind, and reports over the UART. gen_selftest.py copies this file into
-; selftest.asm and adds the test programs, the table and the vectors.
+; selftest.asm and adds the test programs, the table and the vectors. The programs are packed in
+; the ROM and are unpacked into RAM from $4000 before the first test.
 ;
 ; For each test:
 ;   1. print its number and name (so if the CPU hangs, the last name printed is the culprit)
-;   2. clear the zero page and stack, then jump to the test; it ends with JMP selftest_done
+;   2. clear the zero page and stack, start the performance counter, then jump to the test; it
+;      ends with JMP selftest_done, which stops the counter
 ;   3. copy the zero page and stack to SHADOW, because the checks below need both
 ;   4. compare each expected byte, then clear it
 ;   5. check that the pages the test uses are now all zero, so stray writes are caught too
 ;
 ; Table record: name, 0, entry address, BRK handler address,
 ;               expected bytes as (address high, address low, value)..., 0,
-;               pages to check (address high)..., 0
+;               other pages to check (address high)..., 0
 ; The table ends with an empty name.
+;
+; The counter isn't cleared between tests, so at the end it holds the CPU clocks of all of them,
+; without the printing and checking.
 
-UART_TX   = $7F00       ; write: send a byte
-UART_BUSY = $7F01       ; read:  0 = ready, bit 7 set = still sending
+UART_TX   = $9020       ; write: send a byte
+UART_BUSY = $9021       ; read:  0 = ready, bit 7 set = still sending
+PERF_CTRL = $9070       ; write: 4 = clear, 1 = count CPU clocks, 0 = stop
+PERF_COUNT = $9074      ; read:  the count, 4 bytes, low byte first
 
 SHADOW    = $3800       ; copy of $0000-$01FF after a test
 v_entry   = $3A00       ; these survive while a test runs; no test uses $3800-$3AFF
@@ -38,8 +48,17 @@ errs      = $0A         ; wrong bytes found in this test
 num       = $0B
 lead      = $0C
 save_y    = $0D
+count     = $0E         ; 4 bytes
+dst       = pp          ; while unpacking
+sum       = want        ; 2 bytes, while checking the unpacked programs
 
 MAX_LINES = 4           ; wrong bytes listed per test
+
+; Every test ends here. It comes first, so that its address is known when the tests are packed.
+selftest_done:
+        lda #$00
+        sta PERF_CTRL
+        jmp check_test
 
 reset:
         sei
@@ -66,6 +85,16 @@ clear_ram:
         lda #<msg_title
         ldy #>msg_title
         jsr print
+        jsr unpack
+        jsr check_programs
+        beq programs_ok
+        lda #<msg_ram
+        ldy #>msg_ram
+        jsr print
+        jmp stop
+programs_ok:
+        lda #$04
+        sta PERF_CTRL
         lda #<table
         sta tp
         lda #>table
@@ -123,11 +152,13 @@ clear_low:
         inx
         bne clear_low
         tay
+        lda #$01
+        sta PERF_CTRL
         jmp (v_entry)
 
-; ----------------------------------------------------------------- every test ends here
+; ----------------------------------------------------------------- check what the test left
 
-selftest_done:
+check_test:
         cld
         ldx #$00
 copy_low:
@@ -174,6 +205,11 @@ bytes_done:
         lda #$01
         jsr advance
 
+        lda #>SHADOW            ; the zero page and stack: every test uses them
+        sta pp+1
+        jsr scan_page
+        inc pp+1
+        jsr scan_page
 check_page:
         ldy #$00
         lda (tp),y
@@ -227,6 +263,13 @@ sweep_next:
         jsr print
 
 result:
+        lda #<msg_clocks
+        ldy #>msg_clocks
+        jsr print
+        jsr print_count
+        lda #<msg_newline
+        ldy #>msg_newline
+        jsr print
         lda v_failed
         ora errs
         bne result_fail
@@ -247,6 +290,140 @@ stop:
         jmp stop
 
 ; ----------------------------------------------------------------- subroutines
+
+; Unpack the test programs from `packed` to RAM. A control byte says what follows:
+;   $00      the end
+;   $01-$7F  that many bytes to copy
+;   $80-$FF  the address of (control - $7D) bytes, already unpacked, to copy again
+unpack:
+        lda #<packed
+        sta tp
+        lda #>packed
+        sta tp+1
+        lda #<PROGRAMS
+        sta dst
+        lda #>PROGRAMS
+        sta dst+1
+unpack_next:
+        jsr unpack_read
+        tax
+        beq unpack_end
+        bmi unpack_again
+unpack_copy:
+        jsr unpack_read
+        jsr unpack_write
+        dex
+        bne unpack_copy
+        beq unpack_next         ; always
+unpack_again:
+        sec
+        sbc #$7D
+        tax
+        jsr unpack_read
+        sta sptr
+        jsr unpack_read
+        sta sptr+1
+unpack_repeat:
+        ldy #$00
+        lda (sptr),y
+        inc sptr
+        bne unpack_same_page
+        inc sptr+1
+unpack_same_page:
+        jsr unpack_write
+        dex
+        bne unpack_repeat
+        beq unpack_next         ; always
+unpack_read:
+        ldy #$00
+        lda (tp),y
+        inc tp
+        bne unpack_end
+        inc tp+1
+unpack_end:
+        rts
+unpack_write:
+        ldy #$00
+        sta (dst),y
+        inc dst
+        bne unpack_end
+        inc dst+1
+        rts
+
+; Add up the unpacked programs, up to dst. Returns Z set if the sum is right.
+check_programs:
+        lda #<PROGRAMS
+        sta sptr
+        lda #>PROGRAMS
+        sta sptr+1
+        ldy #$00
+        sty sum
+        sty sum+1
+check_add:
+        lda (sptr),y
+        clc
+        adc sum
+        sta sum
+        bcc check_no_carry
+        inc sum+1
+check_no_carry:
+        inc sptr
+        bne check_more
+        inc sptr+1
+check_more:
+        lda sptr
+        cmp dst
+        bne check_add
+        lda sptr+1
+        cmp dst+1
+        bne check_add
+        lda sum
+        cmp #<PROGRAMS_SUM
+        bne check_end
+        lda sum+1
+        cmp #>PROGRAMS_SUM
+check_end:
+        rts
+
+; Print the performance counter in decimal: divide by 10 until nothing is left, then print the
+; remainders in reverse.
+print_count:
+        ldx #$03
+read_count:
+        lda PERF_COUNT,x
+        sta count,x
+        dex
+        bpl read_count
+        inx                     ; X = number of digits
+count_digit:
+        lda #$00
+        ldy #32
+count_bit:
+        asl count
+        rol count+1
+        rol count+2
+        rol count+3
+        rol a
+        cmp #10
+        bcc count_bit_done
+        sbc #10
+        inc count
+count_bit_done:
+        dey
+        bne count_bit
+        pha
+        inx
+        lda count
+        ora count+1
+        ora count+2
+        ora count+3
+        bne count_digit
+count_print:
+        pla
+        jsr print_digit
+        dex
+        bne count_print
+        rts
 
 ; Check that the page at pp+1 is all zero; report and clear anything that is not.
 scan_page:
@@ -422,6 +599,10 @@ msg_newline:
         .byte 13, 10, 0
 msg_sweep:
         .byte "stray writes ", 0
+msg_ram:
+        .byte "RESULT: FAIL, the RAM from $4000 does not hold the test programs", 13, 10, 0
+msg_clocks:
+        .byte "CPU clocks in the tests: ", 0
 msg_fail:
         .byte "RESULT: FAIL, ", 0
 msg_of:
@@ -431,4280 +612,53 @@ msg_pass:
 msg_failed:
         .byte " of 153 tests failed", 13, 10, 0
 
-        .org $8500
-; jmp_abs
-jmp_abs__j2:
-        php
-        lda #$02
-        sta $0301
-        jmp jmp_abs__j2_back
+        .org $C540
+; jmp_ind
+        .byte $A9,$E2,$8D,$01,$03,$4C,$59,$65
 
-        .org $8509
-; adc_ind_y
-adc_ind_y__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$30
-        sta $20
-        lda #$12
-        sta $21
-        lda #$F0
-        sta $22
-        lda #$12
-        sta $23
-        lda #$01
-        sta $FF
-        lda #$20
-        sta $00
-        lda #$30
-        sta $0100
-        lda #$FF
-        sta $80
-        lda #$3F
-        sta $81
-        lda #$F0
-        sta $82
-        lda #$FF
-        sta $83
-        lda #$0A
-        sta $1234
-        lda #$54
-        sta $1310
-        lda #$01
-        sta $2100
-        lda #$1E
-        sta $10
-        lda #$99
-        sta $1210
-        lda #$66
-        sta $2000
-        lda #$77
-        sta $3100
-        lda #$FF
-        sta $0302
-        lda #$44
-        pha
-        plp
-        ldy #$04
-        lda #$50
-        adc ($20),y
-        sta $0300
-        php
-        lda #$05
-        pha
-        plp
-        ldy #$20
-        lda #$50
-        adc ($22),y
-        sta $0301
-        php
-        lda #$04
-        pha
-        plp
-        ldy #$FF
-        lda #$FF
-        adc ($FF),y
-        sta $0302
-        php
-        lda #$05
-        pha
-        plp
-        ldy #$00
-        lda #$7E
-        adc ($80),y
-        sta $0303
-        php
-        lda #$04
-        pha
-        plp
-        ldy #$20
-        lda #$1E
-        adc ($82),y
-        sta $0304
-        php
-adc_ind_y__done:
-        jmp selftest_done
+        .org $C640
+; jmp_ind
+        .byte $08,$A9,$02,$8D,$01,$03,$4C,$59,$65
 
-        .org $85AD
-; rol_abs
-rol_abs__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$2D
-        sta $1234
-        lda #$52
-        sta $3FFF
-        lda #$80
-        sta $0200
-        lda #$3F
-        sta $0100
-        lda #$99
-        sta $00
-        lda #$04
-        pha
-        plp
-        rol $1234
-        php
-        lda #$05
-        pha
-        plp
-        rol $3FFF
-        php
-        lda #$04
-        pha
-        plp
-        rol $0200
-        php
-        lda #$05
-        pha
-        plp
-        rol $0100
-        php
-rol_abs__done:
-        jmp selftest_done
-
-        .org $85F0
-; bcc
-bcc__c5_br:
-        bcc bcc__c5_ok
-        php
-        lda #$EE
-        sta $0304
-        jmp bcc__c6
-
-        .org $8600
-; rti
-rti__reset:
-        ldx #$FF
-        txs
-        lda #>rti__i1
-        pha
-        lda #<rti__i1
-        pha
-        lda #$FF
-        pha
-        ldy #$00
-        rti
-        lda #$EE
-        sta $0300
-        jmp rti__c2
-rti__i1:
-        php
-        pla
-        sta $0310
-        lda #$01
-        sta $0300
-rti__c2:
-        lda #>rti__i2
-        pha
-        lda #<rti__i2
-        pha
-        lda #$00
-        pha
-        ldy #$80
-        rti
-        lda #$EE
-        sta $0301
-        jmp rti__c3
-rti__i2:
-        php
-        pla
-        sta $0311
-        lda #$02
-        sta $0301
-rti__c3:
-        lda #$C3
-        sta $01FE
-        lda #<rti__i3
-        sta $01FF
-        lda #>rti__i3
-        sta $0100
-        ldx #$FD
-        txs
-        ldy #$00
-        rti
-        lda #$EE
-        sta $0302
-        jmp rti__done
-rti__i3:
-        php
-        pla
-        sta $0312
-        lda #$03
-        sta $0302
-rti__done:
-        jmp selftest_done
-
-        .org $8671
-; bcc
-bcc__c5_ok:
-        php
-        lda #$05
-        sta $0304
-        jmp bcc__c6
-
-        .org $867A
-; lda_ind_y
-lda_ind_y__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$30
-        sta $20
-        lda #$12
-        sta $21
-        lda #$F0
-        sta $22
-        lda #$12
-        sta $23
-        lda #$01
-        sta $FF
-        lda #$20
-        sta $00
-        lda #$30
-        sta $0100
-        lda #$FF
-        sta $80
-        lda #$3F
-        sta $81
-        lda #$F0
-        sta $82
-        lda #$FF
-        sta $83
-        lda #$5A
-        sta $1234
-        lda #$A5
-        sta $1310
-        lda #$7F
-        sta $3FFF
-        lda #$3C
-        sta $10
-        lda #$99
-        sta $1210
-        lda #$66
-        sta $2000
-        lda #$77
-        sta $3100
-        lda #$FF
-        sta $0302
-        ldy #$04
-        lda ($20),y
-        sta $0300
-        php
-        ldy #$20
-        lda ($22),y
-        sta $0301
-        php
-        ldy #$FF
-        lda ($FF),y
-        sta $0302
-        php
-        ldy #$00
-        lda ($80),y
-        sta $0303
-        php
-        ldy #$20
-        lda ($82),y
-        sta $0304
-        php
-lda_ind_y__done:
-        jmp selftest_done
-
-        .org $8700
-; bcc
-bcc__c6:
-        lda #$CE
-        pha
-        plp
-        jmp bcc__c6_br
-
-        .org $8707
-; and_ind_x
-and_ind_x__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$34
-        sta $24
-        lda #$12
-        sta $25
-        lda #$45
-        sta $10
-        lda #$23
-        sta $11
-        lda #$56
-        sta $0110
-        lda #$34
-        sta $0111
-        lda #$40
-        sta $FF
-        lda #$30
-        sta $00
-        lda #$10
-        sta $0100
-        lda #$FF
-        sta $80
-        lda #$3F
-        sta $81
-        lda #$5A
-        sta $1234
-        lda #$A5
-        sta $2345
-        lda #$F0
-        sta $3040
-        lda #$FF
-        sta $3FFF
-        lda #$99
-        sta $3456
-        lda #$66
-        sta $1040
-        lda #$FF
-        sta $0302
-        ldx #$04
-        lda #$F0
-        and ($20,x)
-        sta $0300
-        php
-        ldx #$20
-        lda #$FF
-        and ($F0,x)
-        sta $0301
-        php
-        ldx #$FF
-        lda #$0F
-        and ($00,x)
-        sta $0302
-        php
-        ldx #$00
-        lda #$7F
-        and ($80,x)
-        sta $0303
-        php
-and_ind_x__done:
-        jmp selftest_done
-
-        .org $8790
-; bcc
-bcc__c6_ok:
-        php
-        lda #$06
-        sta $0305
-        jmp bcc__done
-
-        .org $8799
-; adc_abs
-adc_abs__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$0A
-        sta $1234
-        lda #$54
-        sta $3FFF
-        lda #$01
-        sta $0200
-        lda #$99
-        sta $00
-        lda #$FF
-        sta $0302
-        lda #$44
-        pha
-        plp
-        lda #$50
-        adc $1234
-        sta $0300
-        php
-        lda #$05
-        pha
-        plp
-        lda #$50
-        adc $3FFF
-        sta $0301
-        php
-        lda #$04
-        pha
-        plp
-        lda #$FF
-        adc $0200
-        sta $0302
-        php
-        lda #$05
-        pha
-        plp
-        lda #$7E
-        adc $0100
-        sta $0303
-        php
-adc_abs__done:
-        jmp selftest_done
-
-        .org $87F0
-; bcs
-bcs__c5_br:
-        bcs bcs__c5_ok
-        php
-        lda #$EE
-        sta $0304
-        jmp bcs__c6
-
-        .org $880E
-; bcc
-bcc__c6_br:
-        bcc bcc__c6_ok
-        php
-        lda #$EE
-        sta $0305
-        jmp bcc__done
-
-        .org $8819
-; pla
-pla__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$5A
-        sta $0181
-        lda #$A5
-        sta $0191
-        lda #$7F
-        sta $01B1
-        lda #$3C
-        sta $0100
-        lda #$FF
-        sta $0302
-        ldx #$80
-        txs
-        ldy #$80
-        pla
-        sta $0300
-        php
-        ldx #$90
-        txs
-        ldy #$00
-        pla
-        sta $0301
-        php
-        ldx #$A0
-        txs
-        ldy #$80
-        pla
-        sta $0302
-        php
-        ldx #$B0
-        txs
-        ldy #$80
-        pla
-        sta $0303
-        php
-        ldx #$FF
-        txs
-        ldy #$80
-        pla
-        sta $0304
-        php
-pla__done:
-        jmp selftest_done
-
-        .org $8871
-; bcs
-bcs__c5_ok:
-        php
-        lda #$05
-        sta $0304
-        jmp bcs__c6
-
-        .org $887A
-; eor_ind_x
-eor_ind_x__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$34
-        sta $24
-        lda #$12
-        sta $25
-        lda #$45
-        sta $10
-        lda #$23
-        sta $11
-        lda #$56
-        sta $0110
-        lda #$34
-        sta $0111
-        lda #$40
-        sta $FF
-        lda #$30
-        sta $00
-        lda #$10
-        sta $0100
-        lda #$FF
-        sta $80
-        lda #$3F
-        sta $81
-        lda #$A5
-        sta $1234
-        lda #$AA
-        sta $2345
-        lda #$C3
-        sta $3040
-        lda #$FF
-        sta $3FFF
-        lda #$99
-        sta $3456
-        lda #$66
-        sta $1040
-        lda #$FF
-        sta $0302
-        ldx #$04
-        lda #$FF
-        eor ($20,x)
-        sta $0300
-        php
-        ldx #$20
-        lda #$0F
-        eor ($F0,x)
-        sta $0301
-        php
-        ldx #$FF
-        lda #$C3
-        eor ($00,x)
-        sta $0302
-        php
-        ldx #$00
-        lda #$80
-        eor ($80,x)
-        sta $0303
-        php
-eor_ind_x__done:
-        jmp selftest_done
-
-        .org $8900
-; bcs
-bcs__c6:
-        lda #$CF
-        pha
-        plp
-        jmp bcs__c6_br
-
-        .org $8907
-; brk_rti
-brk_rti__reset:
-        ldx #$FF
-        txs
-        lda #$FF
-        sta $0309
-        sta $0301
-        ldx #$34
-        ldy #$56
-        lda #$CB
-        pha
-        plp
-        brk
-        inx
-        stx $0300
-        php
-        pla
-        sta $0301
-        tsx
-        stx $0302
-        lda $0330
-        sta $0340
-        lda $0331
-        sta $0341
-        lda $0332
-        sta $0342
-        lda $0333
-        sta $0343
-        lda #$00
-        sta $0310
-        lda #$01
-        sta $0320
-        ldx #$FF
-        txs
-        lda #$00
-        pha
-        plp
-        brk
-        inx
-        php
-        pla
-        sta $0304
-        tsx
-        stx $0303
-        lda $0310
-        sta $0306
-        ldx #$FF
-        txs
-        lda #$02
-        sta $0320
-        lda #$41
-        pha
-        plp
-        brk
-        inx
-        php
-        pla
-        sta $0307
-        tsx
-        stx $0308
-        lda #$00
-        sta $0320
-        ldx #$00
-        jmp brk_rti__c4
-brk_rti__done:
-        jmp selftest_done
-
-        .org $8990
-; bcs
-bcs__c6_ok:
-        php
-        lda #$06
-        sta $0305
-        jmp bcs__done
-
-        .org $8999
-; and_zp_x
-and_zp_x__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$5A
-        sta $30
-        lda #$A5
-        sta $10
-        lda #$F0
-        sta $80
-        lda #$FF
-        sta $40
-        lda #$99
-        sta $0110
-        lda #$66
-        sta $0180
-        lda #$FF
-        sta $0302
-        ldx #$20
-        lda #$F0
-        and $10,x
-        sta $0300
-        php
-        ldx #$20
-        lda #$FF
-        and $F0,x
-        sta $0301
-        php
-        ldx #$FF
-        lda #$0F
-        and $81,x
-        sta $0302
-        php
-        ldx #$00
-        lda #$7F
-        and $40,x
-        sta $0303
-        php
-and_zp_x__done:
-        jmp selftest_done
-
-        .org $89F0
-; beq
-beq__c5_br:
-        beq beq__c5_ok
-        php
-        lda #$EE
-        sta $0304
-        jmp beq__c6
-
-        .org $8A0E
-; bcs
-bcs__c6_br:
-        bcs bcs__c6_ok
-        php
-        lda #$EE
-        sta $0305
-        jmp bcs__done
-
-        .org $8A19
-; eor_zp_x
-eor_zp_x__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$A5
-        sta $30
-        lda #$AA
-        sta $10
-        lda #$C3
-        sta $80
-        lda #$FF
-        sta $40
-        lda #$99
-        sta $0110
-        lda #$66
-        sta $0180
-        lda #$FF
-        sta $0302
-        ldx #$20
-        lda #$FF
-        eor $10,x
-        sta $0300
-        php
-        ldx #$20
-        lda #$0F
-        eor $F0,x
-        sta $0301
-        php
-        ldx #$FF
-        lda #$C3
-        eor $81,x
-        sta $0302
-        php
-        ldx #$00
-        lda #$80
-        eor $40,x
-        sta $0303
-        php
-eor_zp_x__done:
-        jmp selftest_done
-
-        .org $8A71
-; beq
-beq__c5_ok:
-        php
-        lda #$05
-        sta $0304
-        jmp beq__c6
-
-        .org $8A7A
-; cmp_ind_x
-cmp_ind_x__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$34
-        sta $24
-        lda #$12
-        sta $25
-        lda #$45
-        sta $10
-        lda #$23
-        sta $11
-        lda #$56
-        sta $0110
-        lda #$34
-        sta $0111
-        lda #$40
-        sta $FF
-        lda #$30
-        sta $00
-        lda #$10
-        sta $0100
-        lda #$FF
-        sta $80
-        lda #$3F
-        sta $81
-        lda #$5A
-        sta $1234
-        lda #$A5
-        sta $2345
-        lda #$01
-        sta $3040
-        lda #$02
-        sta $3FFF
-        lda #$33
-        sta $3456
-        lda #$CC
-        sta $1040
-        ldx #$04
-        lda #$5A
-        cmp ($20,x)
-        sta $0300
-        php
-        ldx #$20
-        lda #$5A
-        cmp ($F0,x)
-        sta $0301
-        php
-        ldx #$FF
-        lda #$80
-        cmp ($00,x)
-        sta $0302
-        php
-        ldx #$00
-        lda #$01
-        cmp ($80,x)
-        sta $0303
-        php
-cmp_ind_x__done:
-        jmp selftest_done
-
-        .org $8B00
-; beq
-beq__c6:
-        lda #$CF
-        pha
-        plp
-        jmp beq__c6_br
-
-        .org $8B07
-; ora_ind_x
-ora_ind_x__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$34
-        sta $24
-        lda #$12
-        sta $25
-        lda #$45
-        sta $10
-        lda #$23
-        sta $11
-        lda #$56
-        sta $0110
-        lda #$34
-        sta $0111
-        lda #$40
-        sta $FF
-        lda #$30
-        sta $00
-        lda #$10
-        sta $0100
-        lda #$FF
-        sta $80
-        lda #$3F
-        sta $81
-        lda #$0A
-        sta $1234
-        lda #$25
-        sta $2345
-        lda #$0F
-        sta $3FFF
-        lda #$99
-        sta $3456
-        lda #$66
-        sta $1040
-        lda #$FF
-        sta $0302
-        ldx #$04
-        lda #$50
-        ora ($20,x)
-        sta $0300
-        php
-        ldx #$20
-        lda #$80
-        ora ($F0,x)
-        sta $0301
-        php
-        ldx #$FF
-        lda #$00
-        ora ($00,x)
-        sta $0302
-        php
-        ldx #$00
-        lda #$70
-        ora ($80,x)
-        sta $0303
-        php
-ora_ind_x__done:
-        jmp selftest_done
-
-        .org $8B90
-; beq
-beq__c6_ok:
-        php
-        lda #$06
-        sta $0305
-        jmp beq__done
-
-        .org $8B99
-; rol_acc
-rol_acc__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$FF
-        sta $0303
-        lda #$04
-        pha
-        plp
-        lda #$2D
-        rol
-        sta $0300
-        php
-        lda #$05
-        pha
-        plp
-        lda #$00
-        rol
-        sta $0301
-        php
-        lda #$05
-        pha
-        plp
-        lda #$80
-        rol
-        sta $0302
-        php
-        lda #$04
-        pha
-        plp
-        lda #$80
-        rol
-        sta $0303
-        php
-        lda #$05
-        pha
-        plp
-        lda #$40
-        rol
-        sta $0304
-        php
-        lda #$05
-        pha
-        plp
-        lda #$FF
-        rol
-        sta $0305
-        php
-rol_acc__done:
-        jmp selftest_done
-
-        .org $8BF0
-; bmi
-bmi__c5_br:
-        bmi bmi__c5_ok
-        php
-        lda #$EE
-        sta $0304
-        jmp bmi__c6
-
-        .org $8C0E
-; beq
-beq__c6_br:
-        beq beq__c6_ok
-        php
-        lda #$EE
-        sta $0305
-        jmp beq__done
-
-        .org $8C19
-; ror_acc
-ror_acc__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$FF
-        sta $0303
-        lda #$04
-        pha
-        plp
-        lda #$B4
-        ror
-        sta $0300
-        php
-        lda #$05
-        pha
-        plp
-        lda #$00
-        ror
-        sta $0301
-        php
-        lda #$05
-        pha
-        plp
-        lda #$01
-        ror
-        sta $0302
-        php
-        lda #$04
-        pha
-        plp
-        lda #$01
-        ror
-        sta $0303
-        php
-        lda #$04
-        pha
-        plp
-        lda #$FF
-        ror
-        sta $0304
-        php
-        lda #$05
-        pha
-        plp
-        lda #$FE
-        ror
-        sta $0305
-        php
-ror_acc__done:
-        jmp selftest_done
-
-        .org $8C71
-; bmi
-bmi__c5_ok:
-        php
-        lda #$05
-        sta $0304
-        jmp bmi__c6
-
-        .org $8C7A
-; adc_imm
-adc_imm__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$FF
-        sta $0302
-        lda #$FF
-        sta $0303
-        lda #$FF
-        sta $0305
-        lda #$04
-        pha
-        plp
-        lda #$01
-        adc #$01
-        sta $0300
-        php
-        lda #$04
-        pha
-        plp
-        lda #$7F
-        adc #$01
-        sta $0301
-        php
-        lda #$04
-        pha
-        plp
-        lda #$FF
-        adc #$01
-        sta $0302
-        php
-        lda #$04
-        pha
-        plp
-        lda #$80
-        adc #$80
-        sta $0303
-        php
-        lda #$05
-        pha
-        plp
-        lda #$01
-        adc #$01
-        sta $0304
-        php
-        lda #$05
-        pha
-        plp
-        lda #$FF
-        adc #$00
-        sta $0305
-        php
-        lda #$05
-        pha
-        plp
-        lda #$3F
-        adc #$40
-        sta $0306
-        php
-        lda #$44
-        pha
-        plp
-        lda #$10
-        adc #$20
-        sta $0307
-        php
-adc_imm__done:
-        jmp selftest_done
-
-        .org $8D00
-; bmi
-bmi__c6:
-        lda #$CF
-        pha
-        plp
-        jmp bmi__c6_br
-
-        .org $8D07
-; adc_abs_x
-adc_abs_x__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$0A
-        sta $1235
-        lda #$54
-        sta $1310
-        lda #$01
-        sta $2100
-        lda #$1E
-        sta $10
-        lda #$99
-        sta $1210
-        lda #$66
-        sta $2000
-        lda #$FF
-        sta $0302
-        lda #$44
-        pha
-        plp
-        ldx #$05
-        lda #$50
-        adc $1230,x
-        sta $0300
-        php
-        lda #$05
-        pha
-        plp
-        ldx #$20
-        lda #$50
-        adc $12F0,x
-        sta $0301
-        php
-        lda #$04
-        pha
-        plp
-        ldx #$FF
-        lda #$FF
-        adc $2001,x
-        sta $0302
-        php
-        lda #$05
-        pha
-        plp
-        ldx #$00
-        lda #$7E
-        adc $3FFF,x
-        sta $0303
-        php
-        lda #$04
-        pha
-        plp
-        ldx #$20
-        lda #$1E
-        adc $FFF0,x
-        sta $0304
-        php
-adc_abs_x__done:
-        jmp selftest_done
-
-        .org $8D90
-; bmi
-bmi__c6_ok:
-        php
-        lda #$06
-        sta $0305
-        jmp bmi__done
-
-        .org $8D99
-; sbc_abs
-sbc_abs__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$80
-        sta $3FFF
-        lda #$33
-        sta $0200
-        lda #$99
-        sta $00
-        lda #$FF
-        sta $0302
-        lda #$45
-        pha
-        plp
-        lda #$5A
-        sbc $1234
-        sta $0300
-        php
-        lda #$05
-        pha
-        plp
-        lda #$25
-        sbc $3FFF
-        sta $0301
-        php
-        lda #$05
-        pha
-        plp
-        lda #$33
-        sbc $0200
-        sta $0302
-        php
-        lda #$04
-        pha
-        plp
-        lda #$80
-        sbc $0100
-        sta $0303
-        php
-sbc_abs__done:
-        jmp selftest_done
-
-        .org $8DF0
-; bne
-bne__c5_br:
-        bne bne__c5_ok
-        php
-        lda #$EE
-        sta $0304
-        jmp bne__c6
-
-        .org $8E0E
-; bmi
-bmi__c6_br:
-        bmi bmi__c6_ok
-        php
-        lda #$EE
-        sta $0305
-        jmp bmi__done
-
-        .org $8E19
-; ora_zp_x
-ora_zp_x__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$0A
-        sta $30
-        lda #$25
-        sta $10
-        lda #$0F
-        sta $40
-        lda #$99
-        sta $0110
-        lda #$66
-        sta $0180
-        lda #$FF
-        sta $0302
-        ldx #$20
-        lda #$50
-        ora $10,x
-        sta $0300
-        php
-        ldx #$20
-        lda #$80
-        ora $F0,x
-        sta $0301
-        php
-        ldx #$FF
-        lda #$00
-        ora $81,x
-        sta $0302
-        php
-        ldx #$00
-        lda #$70
-        ora $40,x
-        sta $0303
-        php
-ora_zp_x__done:
-        jmp selftest_done
-
-        .org $8E71
-; bne
-bne__c5_ok:
-        php
-        lda #$05
-        sta $0304
-        jmp bne__c6
-
-        .org $8E7A
-; adc_abs_y
-adc_abs_y__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$0A
-        sta $1235
-        lda #$54
-        sta $1310
-        lda #$01
-        sta $2100
-        lda #$1E
-        sta $10
-        lda #$99
-        sta $1210
-        lda #$66
-        sta $2000
-        lda #$FF
-        sta $0302
-        lda #$44
-        pha
-        plp
-        ldy #$05
-        lda #$50
-        adc $1230,y
-        sta $0300
-        php
-        lda #$05
-        pha
-        plp
-        ldy #$20
-        lda #$50
-        adc $12F0,y
-        sta $0301
-        php
-        lda #$04
-        pha
-        plp
-        ldy #$FF
-        lda #$FF
-        adc $2001,y
-        sta $0302
-        php
-        lda #$05
-        pha
-        plp
-        ldy #$00
-        lda #$7E
-        adc $3FFF,y
-        sta $0303
-        php
-        lda #$04
-        pha
-        plp
-        ldy #$20
-        lda #$1E
-        adc $FFF0,y
-        sta $0304
-        php
-adc_abs_y__done:
-        jmp selftest_done
-
-        .org $8F00
-; bne
-bne__c6:
-        lda #$CD
-        pha
-        plp
-        jmp bne__c6_br
-
-        .org $8F07
-; lda_ind_x
-lda_ind_x__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$34
-        sta $24
-        lda #$12
-        sta $25
-        lda #$45
-        sta $10
-        lda #$23
-        sta $11
-        lda #$56
-        sta $0110
-        lda #$34
-        sta $0111
-        lda #$40
-        sta $FF
-        lda #$30
-        sta $00
-        lda #$10
-        sta $0100
-        lda #$FF
-        sta $80
-        lda #$3F
-        sta $81
-        lda #$5A
-        sta $1234
-        lda #$A5
-        sta $2345
-        lda #$7F
-        sta $3FFF
-        lda #$99
-        sta $3456
-        lda #$66
-        sta $1040
-        lda #$FF
-        sta $0302
-        ldx #$04
-        lda ($20,x)
-        sta $0300
-        php
-        ldx #$20
-        lda ($F0,x)
-        sta $0301
-        php
-        ldx #$FF
-        lda ($00,x)
-        sta $0302
-        php
-        ldx #$00
-        lda ($80,x)
-        sta $0303
-        php
-lda_ind_x__done:
-        jmp selftest_done
-
-        .org $8F90
-; bne
-bne__c6_ok:
-        php
-        lda #$06
-        sta $0305
-        jmp bne__done
-
-        .org $8F99
-; cmp_zp_x
-cmp_zp_x__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$5A
-        sta $30
-        lda #$A5
-        sta $10
-        lda #$01
-        sta $80
-        lda #$02
-        sta $40
-        lda #$33
-        sta $0110
-        lda #$CC
-        sta $0180
-        ldx #$20
-        lda #$5A
-        cmp $10,x
-        sta $0300
-        php
-        ldx #$20
-        lda #$5A
-        cmp $F0,x
-        sta $0301
-        php
-        ldx #$FF
-        lda #$80
-        cmp $81,x
-        sta $0302
-        php
-        ldx #$00
-        lda #$01
-        cmp $40,x
-        sta $0303
-        php
-cmp_zp_x__done:
-        jmp selftest_done
-
-        .org $8FF0
-; bpl
-bpl__c5_br:
-        bpl bpl__c5_ok
-        php
-        lda #$EE
-        sta $0304
-        jmp bpl__c6
-
-        .org $8FFE
-; brk
-brk__c2:
-        brk
-        nop
-        lda #$02
-        sta $0301
-        jmp brk__done
-
-        .org $900E
-; bne
-bne__c6_br:
-        bne bne__c6_ok
-        php
-        lda #$EE
-        sta $0305
-        jmp bne__done
-
-        .org $9019
-; adc_zp
-adc_zp__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$0A
-        sta $00
-        lda #$54
-        sta $FF
-        lda #$01
-        sta $80
-        lda #$FF
-        sta $0302
-        lda #$44
-        pha
-        plp
-        lda #$50
-        adc $00
-        sta $0300
-        php
-        lda #$05
-        pha
-        plp
-        lda #$50
-        adc $FF
-        sta $0301
-        php
-        lda #$04
-        pha
-        plp
-        lda #$FF
-        adc $80
-        sta $0302
-        php
-        lda #$05
-        pha
-        plp
-        lda #$7E
-        adc $7F
-        sta $0303
-        php
-adc_zp__done:
-        jmp selftest_done
-
-        .org $9071
-; bpl
-bpl__c5_ok:
-        php
-        lda #$05
-        sta $0304
-        jmp bpl__c6
-
-        .org $907A
-; sbc_imm
-sbc_imm__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$FF
-        sta $0306
-        lda #$FF
-        sta $0307
-        lda #$05
-        pha
-        plp
-        lda #$05
-        sbc #$03
-        sta $0300
-        php
-        lda #$05
-        pha
-        plp
-        lda #$00
-        sbc #$01
-        sta $0301
-        php
-        lda #$05
-        pha
-        plp
-        lda #$80
-        sbc #$01
-        sta $0302
-        php
-        lda #$05
-        pha
-        plp
-        lda #$7F
-        sbc #$FF
-        sta $0303
-        php
-        lda #$04
-        pha
-        plp
-        lda #$05
-        sbc #$03
-        sta $0304
-        php
-        lda #$04
-        pha
-        plp
-        lda #$00
-        sbc #$00
-        sta $0305
-        php
-        lda #$05
-        pha
-        plp
-        lda #$40
-        sbc #$40
-        sta $0306
-        php
-        lda #$04
-        pha
-        plp
-        lda #$01
-        sbc #$00
-        sta $0307
-        php
-sbc_imm__done:
-        jmp selftest_done
-
-        .org $9100
-; bpl
-bpl__c6:
-        lda #$4F
-        pha
-        plp
-        jmp bpl__c6_br
-
-        .org $9107
-; sbc_abs_x
-sbc_abs_x__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$80
-        sta $1310
-        lda #$33
-        sta $2100
-        lda #$14
-        sta $10
-        lda #$99
-        sta $1210
-        lda #$66
-        sta $2000
-        lda #$FF
-        sta $0302
-        lda #$45
-        pha
-        plp
-        ldx #$05
-        lda #$5A
-        sbc $1230,x
-        sta $0300
-        php
-        lda #$05
-        pha
-        plp
-        ldx #$20
-        lda #$25
-        sbc $12F0,x
-        sta $0301
-        php
-        lda #$05
-        pha
-        plp
-        ldx #$FF
-        lda #$33
-        sbc $2001,x
-        sta $0302
-        php
-        lda #$04
-        pha
-        plp
-        ldx #$00
-        lda #$80
-        sbc $3FFF,x
-        sta $0303
-        php
-        lda #$05
-        pha
-        plp
-        ldx #$20
-        lda #$50
-        sbc $FFF0,x
-        sta $0304
-        php
-sbc_abs_x__done:
-        jmp selftest_done
-
-        .org $9190
-; bpl
-bpl__c6_ok:
-        php
-        lda #$06
-        sta $0305
-        jmp bpl__done
-
-        .org $9199
-; cmp_abs_x
-cmp_abs_x__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$5A
-        sta $1235
-        lda #$A5
-        sta $1310
-        lda #$01
-        sta $2100
-        lda #$02
-        sta $3FFF
-        lda #$1C
-        sta $10
-        lda #$33
-        sta $1210
-        lda #$CC
-        sta $2000
-        ldx #$05
-        lda #$5A
-        cmp $1230,x
-        sta $0300
-        php
-        ldx #$20
-        lda #$5A
-        cmp $12F0,x
-        sta $0301
-        php
-        ldx #$FF
-        lda #$80
-        cmp $2001,x
-        sta $0302
-        php
-        ldx #$00
-        lda #$01
-        cmp $3FFF,x
-        sta $0303
-        php
-        ldx #$20
-        lda #$3C
-        cmp $FFF0,x
-        sta $0304
-        php
-cmp_abs_x__done:
-        jmp selftest_done
-
-        .org $91FE
-; brk_rti
-brk_rti__c4:
-        brk
-        inx
-        stx $0309
-        lda #$04
-        sta $030A
-        jmp brk_rti__done
-
-        .org $920E
-; bpl
-bpl__c6_br:
-        bpl bpl__c6_ok
-        php
-        lda #$EE
-        sta $0305
-        jmp bpl__done
-
-        .org $9219
-; sbc_ind_y
-sbc_ind_y__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$30
-        sta $20
-        lda #$12
-        sta $21
-        lda #$F0
-        sta $22
-        lda #$12
-        sta $23
-        lda #$01
-        sta $FF
-        lda #$20
-        sta $00
-        lda #$30
-        sta $0100
-        lda #$FF
-        sta $80
-        lda #$3F
-        sta $81
-        lda #$F0
-        sta $82
-        lda #$FF
-        sta $83
-        lda #$80
-        sta $1310
-        lda #$33
-        sta $2100
-        lda #$14
-        sta $10
-        lda #$99
-        sta $1210
-        lda #$66
-        sta $2000
-        lda #$77
-        sta $3100
-        lda #$FF
-        sta $0302
-        lda #$45
-        pha
-        plp
-        ldy #$04
-        lda #$5A
-        sbc ($20),y
-        sta $0300
-        php
-        lda #$05
-        pha
-        plp
-        ldy #$20
-        lda #$25
-        sbc ($22),y
-        sta $0301
-        php
-        lda #$05
-        pha
-        plp
-        ldy #$FF
-        lda #$33
-        sbc ($FF),y
-        sta $0302
-        php
-        lda #$04
-        pha
-        plp
-        ldy #$00
-        lda #$80
-        sbc ($80),y
-        sta $0303
-        php
-        lda #$05
-        pha
-        plp
-        ldy #$20
-        lda #$50
-        sbc ($82),y
-        sta $0304
-        php
-sbc_ind_y__done:
-        jmp selftest_done
-
-        .org $92B8
-; rol_zp_x
-rol_zp_x__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$2D
-        sta $30
-        lda #$52
-        sta $10
-        lda #$80
-        sta $80
-        lda #$3F
-        sta $40
-        lda #$99
-        sta $0110
-        lda #$66
-        sta $0180
-        lda #$04
-        pha
-        plp
-        ldx #$20
-        rol $10,x
-        php
-        lda #$05
-        pha
-        plp
-        ldx #$20
-        rol $F0,x
-        php
-        lda #$04
-        pha
-        plp
-        ldx #$FF
-        rol $81,x
-        php
-        lda #$05
-        pha
-        plp
-        ldx #$00
-        rol $40,x
-        php
-rol_zp_x__done:
-        jmp selftest_done
-
-        .org $9300
-; brk
-brk__handler:
-        php
-        pla
-        rti
-
-        .org $9303
-; and_ind_y
-and_ind_y__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$30
-        sta $20
-        lda #$12
-        sta $21
-        lda #$F0
-        sta $22
-        lda #$12
-        sta $23
-        lda #$01
-        sta $FF
-        lda #$20
-        sta $00
-        lda #$30
-        sta $0100
-        lda #$FF
-        sta $80
-        lda #$3F
-        sta $81
-        lda #$F0
-        sta $82
-        lda #$FF
-        sta $83
-        lda #$5A
-        sta $1234
-        lda #$A5
-        sta $1310
-        lda #$F0
-        sta $2100
-        lda #$FF
-        sta $3FFF
-        lda #$FF
-        sta $10
-        lda #$99
-        sta $1210
-        lda #$66
-        sta $2000
-        lda #$77
-        sta $3100
-        lda #$FF
-        sta $0302
-        ldy #$04
-        lda #$F0
-        and ($20),y
-        sta $0300
-        php
-        ldy #$20
-        lda #$FF
-        and ($22),y
-        sta $0301
-        php
-        ldy #$FF
-        lda #$0F
-        and ($FF),y
-        sta $0302
-        php
-        ldy #$00
-        lda #$7F
-        and ($80),y
-        sta $0303
-        php
-        ldy #$20
-        lda #$3C
-        and ($82),y
-        sta $0304
-        php
-and_ind_y__done:
-        jmp selftest_done
-
-        .org $9398
-; and_abs_x
-and_abs_x__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$5A
-        sta $1235
-        lda #$A5
-        sta $1310
-        lda #$F0
-        sta $2100
-        lda #$FF
-        sta $3FFF
-        lda #$FF
-        sta $10
-        lda #$99
-        sta $1210
-        lda #$66
-        sta $2000
-        lda #$FF
-        sta $0302
-        ldx #$05
-        lda #$F0
-        and $1230,x
-        sta $0300
-        php
-        ldx #$20
-        lda #$FF
-        and $12F0,x
-        sta $0301
-        php
-        ldx #$FF
-        lda #$0F
-        and $2001,x
-        sta $0302
-        php
-        ldx #$00
-        lda #$7F
-        and $3FFF,x
-        sta $0303
-        php
-        ldx #$20
-        lda #$3C
-        and $FFF0,x
-        sta $0304
-        php
-and_abs_x__done:
-        jmp selftest_done
-
-        .org $9400
-; jsr_rts
-jsr_rts__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$FF
-        sta $0308
-        sta $030C
-        jsr jsr_rts__s1
-        inc $0300
-        tsx
-        stx $0301
-        lda #$12
-        ldx #$34
-        ldy #$56
-        jsr jsr_rts__s_empty
-        sta $0302
-        stx $0303
-        sty $0304
-        php
-        pla
-        sta $030C
-        jsr jsr_rts__s_flags
-        jsr jsr_rts__n1
-        tsx
-        stx $0305
-        jsr jsr_rts__s_count
-        jsr jsr_rts__s_count
-        lda $0306
-        sta $0307
-        ldx #$00
-        txs
-        jsr jsr_rts__s_wrap
-        tsx
-        stx $0308
-        ldx #$FF
-        txs
-        jmp jsr_rts__c6
-jsr_rts__done:
-        jmp selftest_done
-
-        .org $9459
-; eor_ind_y
-eor_ind_y__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$30
-        sta $20
-        lda #$12
-        sta $21
-        lda #$F0
-        sta $22
-        lda #$12
-        sta $23
-        lda #$01
-        sta $FF
-        lda #$20
-        sta $00
-        lda #$30
-        sta $0100
-        lda #$FF
-        sta $80
-        lda #$3F
-        sta $81
-        lda #$F0
-        sta $82
-        lda #$FF
-        sta $83
-        lda #$A5
-        sta $1234
-        lda #$AA
-        sta $1310
-        lda #$C3
-        sta $2100
-        lda #$FF
-        sta $3FFF
-        lda #$33
-        sta $10
-        lda #$99
-        sta $1210
-        lda #$66
-        sta $2000
-        lda #$77
-        sta $3100
-        lda #$FF
-        sta $0302
-        ldy #$04
-        lda #$FF
-        eor ($20),y
-        sta $0300
-        php
-        ldy #$20
-        lda #$0F
-        eor ($22),y
-        sta $0301
-        php
-        ldy #$FF
-        lda #$C3
-        eor ($FF),y
-        sta $0302
-        php
-        ldy #$00
-        lda #$80
-        eor ($80),y
-        sta $0303
-        php
-        ldy #$20
-        lda #$0F
-        eor ($82),y
-        sta $0304
-        php
-eor_ind_y__done:
-        jmp selftest_done
-
-        .org $9500
-; brk_rti
-brk_rti__handler:
-        sta $0330
-        stx $0331
-        sty $0332
-        php
-        pla
-        sta $0333
-        inc $0310
-        lda $0320
-        beq brk_rti__h_exit
-        cmp #$02
-        beq brk_rti__h_call
-        lda $0310
-        cmp #$02
-        beq brk_rti__h_exit
-        brk
-        nop
-        jmp brk_rti__h_exit
-brk_rti__h_call:
-        jsr brk_rti__sub
-brk_rti__h_exit:
-        lda #$7F
-        sec
-        cld
-        sei
-        rti
-brk_rti__sub:
-        lda #$99
-        sta $0321
-        rts
-
-        .org $9535
-; cmp_ind_y
-cmp_ind_y__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$30
-        sta $20
-        lda #$12
-        sta $21
-        lda #$F0
-        sta $22
-        lda #$12
-        sta $23
-        lda #$01
-        sta $FF
-        lda #$20
-        sta $00
-        lda #$30
-        sta $0100
-        lda #$FF
-        sta $80
-        lda #$3F
-        sta $81
-        lda #$F0
-        sta $82
-        lda #$FF
-        sta $83
-        lda #$5A
-        sta $1234
-        lda #$A5
-        sta $1310
-        lda #$01
-        sta $2100
-        lda #$02
-        sta $3FFF
-        lda #$1C
-        sta $10
-        lda #$EE
-        sta $1210
-        lda #$22
-        sta $2000
-        lda #$88
-        sta $3100
-        ldy #$04
-        lda #$5A
-        cmp ($20),y
-        sta $0300
-        php
-        ldy #$20
-        lda #$5A
-        cmp ($22),y
-        sta $0301
-        php
-        ldy #$FF
-        lda #$80
-        cmp ($FF),y
-        sta $0302
-        php
-        ldy #$00
-        lda #$01
-        cmp ($80),y
-        sta $0303
-        php
-        ldy #$20
-        lda #$3C
-        cmp ($82),y
-        sta $0304
-        php
-cmp_ind_y__done:
-        jmp selftest_done
-
-        .org $95C5
-; asl_acc
-asl_acc__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$FF
-        sta $0303
-        lda #$2D
-        asl
-        sta $0300
-        php
-        lda #$81
-        asl
-        sta $0301
-        php
-        lda #$40
-        asl
-        sta $0302
-        php
-        lda #$80
-        asl
-        sta $0303
-        php
-asl_acc__done:
-        jmp selftest_done
-
-        .org $95F0
-; bvc
-bvc__c5_br:
-        bvc bvc__c5_ok
-        php
-        lda #$EE
-        sta $0304
-        jmp bvc__c6
-
-        .org $95FB
-; sbc_abs_y
-sbc_abs_y__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$80
-        sta $1310
-        lda #$33
-        sta $2100
-        lda #$14
-        sta $10
-        lda #$99
-        sta $1210
-        lda #$66
-        sta $2000
-        lda #$FF
-        sta $0302
-        lda #$45
-        pha
-        plp
-        ldy #$05
-        lda #$5A
-        sbc $1230,y
-        sta $0300
-        php
-        lda #$05
-        pha
-        plp
-        ldy #$20
-        lda #$25
-        sbc $12F0,y
-        sta $0301
-        php
-        lda #$05
-        pha
-        plp
-        ldy #$FF
-        lda #$33
-        sbc $2001,y
-        sta $0302
-        php
-        lda #$04
-        pha
-        plp
-        ldy #$00
-        lda #$80
-        sbc $3FFF,y
-        sta $0303
-        php
-        lda #$05
-        pha
-        plp
-        ldy #$20
-        lda #$50
-        sbc $FFF0,y
-        sta $0304
-        php
-sbc_abs_y__done:
-        jmp selftest_done
-
-        .org $9671
-; bvc
-bvc__c5_ok:
-        php
-        lda #$05
-        sta $0304
-        jmp bvc__c6
-
-        .org $967A
-; cmp_imm
-cmp_imm__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$FF
-        sta $0304
-        lda #$FF
-        sta $0306
-        lda #$FF
-        sta $0308
-        lda #$5A
-        cmp #$5A
-        sta $0300
-        php
-        lda #$5A
-        cmp #$A5
-        sta $0301
-        php
-        lda #$80
-        cmp #$01
-        sta $0302
-        php
-        lda #$01
-        cmp #$02
-        sta $0303
-        php
-        lda #$00
-        cmp #$80
-        sta $0304
-        php
-        lda #$FF
-        cmp #$00
-        sta $0305
-        php
-        lda #$00
-        cmp #$00
-        sta $0306
-        php
-        lda #$44
-        pha
-        plp
-        lda #$10
-        cmp #$10
-        sta $0307
-        php
-        lda #$4C
-        pha
-        plp
-        lda #$00
-        cmp #$60
-        sta $0308
-        php
-cmp_imm__done:
-        jmp selftest_done
-
-        .org $9700
-; bvc
-bvc__c6:
-        lda #$8F
-        pha
-        plp
-        jmp bvc__c6_br
-
-        .org $9707
-; cpx_imm
-cpx_imm__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$FF
-        sta $0304
-        lda #$FF
-        sta $0306
-        lda #$FF
-        sta $0308
-        ldx #$5A
-        cpx #$5A
-        stx $0300
-        php
-        ldx #$5A
-        cpx #$A5
-        stx $0301
-        php
-        ldx #$80
-        cpx #$01
-        stx $0302
-        php
-        ldx #$01
-        cpx #$02
-        stx $0303
-        php
-        ldx #$00
-        cpx #$80
-        stx $0304
-        php
-        ldx #$FF
-        cpx #$00
-        stx $0305
-        php
-        ldx #$00
-        cpx #$00
-        stx $0306
-        php
-        lda #$44
-        pha
-        plp
-        ldx #$10
-        cpx #$10
-        stx $0307
-        php
-        lda #$4C
-        pha
-        plp
-        ldx #$00
-        cpx #$60
-        stx $0308
-        php
-cpx_imm__done:
-        jmp selftest_done
-
-        .org $9770
-; brk
-brk__reset:
-        ldx #$FF
-        txs
-        lda #$FF
-        sta $01EE
-        lda #$CB
-        pha
-        plp
-        brk
-        nop
-        lda #$01
-        sta $0300
-        ldx #$EF
-        txs
-        lda #$00
-        pha
-        plp
-        jmp brk__c2
-brk__done:
-        jmp selftest_done
-
-        .org $9790
-; bvc
-bvc__c6_ok:
-        php
-        lda #$06
-        sta $0305
-        jmp bvc__done
-
-        .org $9799
-; and_abs
-and_abs__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$5A
-        sta $1234
-        lda #$A5
-        sta $3FFF
-        lda #$F0
-        sta $0200
-        lda #$FF
-        sta $0100
-        lda #$99
-        sta $00
-        lda #$FF
-        sta $0302
-        lda #$F0
-        and $1234
-        sta $0300
-        php
-        lda #$FF
-        and $3FFF
-        sta $0301
-        php
-        lda #$0F
-        and $0200
-        sta $0302
-        php
-        lda #$7F
-        and $0100
-        sta $0303
-        php
-and_abs__done:
-        jmp selftest_done
-
-        .org $97F0
-; bvs
-bvs__c5_br:
-        bvs bvs__c5_ok
-        php
-        lda #$EE
-        sta $0304
-        jmp bvs__c6
-
-        .org $97FE
-; jsr
-jsr__c3:
-        jsr jsr__sub3
-jsr__ret3:
-        jmp jsr__done
-
-        .org $980E
-; bvc
-bvc__c6_br:
-        bvc bvc__c6_ok
-        php
-        lda #$EE
-        sta $0305
-        jmp bvc__done
-
-        .org $9819
-; eor_abs
-eor_abs__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$A5
-        sta $1234
-        lda #$AA
-        sta $3FFF
-        lda #$C3
-        sta $0200
-        lda #$FF
-        sta $0100
-        lda #$99
-        sta $00
-        lda #$FF
-        sta $0302
-        lda #$FF
-        eor $1234
-        sta $0300
-        php
-        lda #$0F
-        eor $3FFF
-        sta $0301
-        php
-        lda #$C3
-        eor $0200
-        sta $0302
-        php
-        lda #$80
-        eor $0100
-        sta $0303
-        php
-eor_abs__done:
-        jmp selftest_done
-
-        .org $9871
-; bvs
-bvs__c5_ok:
-        php
-        lda #$05
-        sta $0304
-        jmp bvs__c6
-
-        .org $987A
-; cpy_imm
-cpy_imm__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$FF
-        sta $0304
-        lda #$FF
-        sta $0306
-        lda #$FF
-        sta $0308
-        ldy #$5A
-        cpy #$5A
-        sty $0300
-        php
-        ldy #$5A
-        cpy #$A5
-        sty $0301
-        php
-        ldy #$80
-        cpy #$01
-        sty $0302
-        php
-        ldy #$01
-        cpy #$02
-        sty $0303
-        php
-        ldy #$00
-        cpy #$80
-        sty $0304
-        php
-        ldy #$FF
-        cpy #$00
-        sty $0305
-        php
-        ldy #$00
-        cpy #$00
-        sty $0306
-        php
-        lda #$44
-        pha
-        plp
-        ldy #$10
-        cpy #$10
-        sty $0307
-        php
-        lda #$4C
-        pha
-        plp
-        ldy #$00
-        cpy #$60
-        sty $0308
-        php
-cpy_imm__done:
-        jmp selftest_done
-
-        .org $9900
-; bvs
-bvs__c6:
-        lda #$CF
-        pha
-        plp
-        jmp bvs__c6_br
-
-        .org $9907
-; and_abs_y
-and_abs_y__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$5A
-        sta $1235
-        lda #$A5
-        sta $1310
-        lda #$F0
-        sta $2100
-        lda #$FF
-        sta $3FFF
-        lda #$FF
-        sta $10
-        lda #$99
-        sta $1210
-        lda #$66
-        sta $2000
-        lda #$FF
-        sta $0302
-        ldy #$05
-        lda #$F0
-        and $1230,y
-        sta $0300
-        php
-        ldy #$20
-        lda #$FF
-        and $12F0,y
-        sta $0301
-        php
-        ldy #$FF
-        lda #$0F
-        and $2001,y
-        sta $0302
-        php
-        ldy #$00
-        lda #$7F
-        and $3FFF,y
-        sta $0303
-        php
-        ldy #$20
-        lda #$3C
-        and $FFF0,y
-        sta $0304
-        php
-and_abs_y__done:
-        jmp selftest_done
-
-        .org $996F
-; jsr
-jsr__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$FF
-        sta $01F9
-        ldx #$00
-        txs
-        jsr jsr__sub1
-jsr__ret1:
-        ldx #$FD
-        txs
-        jsr jsr__sub2
-jsr__ret2:
-        ldx #$FA
-        txs
-        jmp jsr__c3
-jsr__done:
-        jmp selftest_done
-
-        .org $9990
-; bvs
-bvs__c6_ok:
-        php
-        lda #$06
-        sta $0305
-        jmp bvs__done
-
-        .org $9999
-; eor_abs_x
-eor_abs_x__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$A5
-        sta $1235
-        lda #$AA
-        sta $1310
-        lda #$C3
-        sta $2100
-        lda #$FF
-        sta $3FFF
-        lda #$33
-        sta $10
-        lda #$99
-        sta $1210
-        lda #$66
-        sta $2000
-        lda #$FF
-        sta $0302
-        ldx #$05
-        lda #$FF
-        eor $1230,x
-        sta $0300
-        php
-        ldx #$20
-        lda #$0F
-        eor $12F0,x
-        sta $0301
-        php
-        ldx #$FF
-        lda #$C3
-        eor $2001,x
-        sta $0302
-        php
-        ldx #$00
-        lda #$80
-        eor $3FFF,x
-        sta $0303
-        php
-        ldx #$20
-        lda #$0F
-        eor $FFF0,x
-        sta $0304
-        php
-eor_abs_x__done:
-        jmp selftest_done
-
-        .org $9A0E
-; bvs
-bvs__c6_br:
-        bvs bvs__c6_ok
-        php
-        lda #$EE
-        sta $0305
-        jmp bvs__done
-
-        .org $9A19
-; ora_ind_y
-ora_ind_y__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$30
-        sta $20
-        lda #$12
-        sta $21
-        lda #$F0
-        sta $22
-        lda #$12
-        sta $23
-        lda #$01
-        sta $FF
-        lda #$20
-        sta $00
-        lda #$30
-        sta $0100
-        lda #$FF
-        sta $80
-        lda #$3F
-        sta $81
-        lda #$F0
-        sta $82
-        lda #$FF
-        sta $83
-        lda #$0A
-        sta $1234
-        lda #$25
-        sta $1310
-        lda #$0F
-        sta $3FFF
-        lda #$0C
-        sta $10
-        lda #$99
-        sta $1210
-        lda #$66
-        sta $2000
-        lda #$77
-        sta $3100
-        lda #$FF
-        sta $0302
-        ldy #$04
-        lda #$50
-        ora ($20),y
-        sta $0300
-        php
-        ldy #$20
-        lda #$80
-        ora ($22),y
-        sta $0301
-        php
-        ldy #$FF
-        lda #$00
-        ora ($FF),y
-        sta $0302
-        php
-        ldy #$00
-        lda #$70
-        ora ($80),y
-        sta $0303
-        php
-        ldy #$20
-        lda #$30
-        ora ($82),y
-        sta $0304
-        php
-ora_ind_y__done:
-        jmp selftest_done
-
-        .org $9AA9
-; asl_abs_x
-asl_abs_x__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$2D
-        sta $1235
-        lda #$52
-        sta $1310
-        lda #$80
-        sta $2100
-        lda #$3F
-        sta $3FFF
-        lda #$9E
-        sta $10
-        lda #$99
-        sta $1210
-        lda #$66
-        sta $2000
-        ldx #$05
-        asl $1230,x
-        php
-        ldx #$20
-        asl $12F0,x
-        php
-        ldx #$FF
-        asl $2001,x
-        php
-        ldx #$00
-        asl $3FFF,x
-        php
-        ldx #$20
-        asl $FFF0,x
-        php
-asl_abs_x__done:
-        jmp selftest_done
-
-        .org $9B00
-; jsr
-jsr__sub1:
-        php
-        pla
-        sta $0320
-        tsx
-        stx $0310
-        lda #$01
-        sta $0300
-        jmp jsr__ret1
-jsr__sub2:
-        php
-        pla
-        sta $0321
-        tsx
-        stx $0311
-        lda #$02
-        sta $0301
-        jmp jsr__ret2
-jsr__sub3:
-        php
-        pla
-        sta $0322
-        tsx
-        stx $0312
-        lda #$03
-        sta $0302
-        jmp jsr__ret3
-
-        .org $9B33
-; adc_ind_x
-adc_ind_x__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$34
-        sta $24
-        lda #$12
-        sta $25
-        lda #$45
-        sta $10
-        lda #$23
-        sta $11
-        lda #$56
-        sta $0110
-        lda #$34
-        sta $0111
-        lda #$40
-        sta $FF
-        lda #$30
-        sta $00
-        lda #$10
-        sta $0100
-        lda #$FF
-        sta $80
-        lda #$3F
-        sta $81
-        lda #$0A
-        sta $1234
-        lda #$54
-        sta $2345
-        lda #$01
-        sta $3040
-        lda #$99
-        sta $3456
-        lda #$66
-        sta $1040
-        lda #$FF
-        sta $0302
-        lda #$44
-        pha
-        plp
-        ldx #$04
-        lda #$50
-        adc ($20,x)
-        sta $0300
-        php
-        lda #$05
-        pha
-        plp
-        ldx #$20
-        lda #$50
-        adc ($F0,x)
-        sta $0301
-        php
-        lda #$04
-        pha
-        plp
-        ldx #$FF
-        lda #$FF
-        adc ($00,x)
-        sta $0302
-        php
-        lda #$05
-        pha
-        plp
-        ldx #$00
-        lda #$7E
-        adc ($80,x)
-        sta $0303
-        php
-adc_ind_x__done:
-        jmp selftest_done
-
-        .org $9BC2
-; and_imm
-and_imm__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$FF
-        sta $0302
-        lda #$FF
-        sta $0304
-        lda #$F0
-        and #$5A
-        sta $0300
-        php
-        lda #$FF
-        and #$A5
-        sta $0301
-        php
-        lda #$0F
-        and #$F0
-        sta $0302
-        php
-        lda #$7F
-        and #$FF
-        sta $0303
-        php
-        lda #$AA
-        and #$55
-        sta $0304
-        php
-and_imm__done:
-        jmp selftest_done
-
-        .org $9BFE
-; jsr_rts
-jsr_rts__c6:
-        jsr jsr_rts__s_back
-        inc $0309
-        jmp jsr_rts__done
-
-        .org $9C07
-; sbc_ind_x
-sbc_ind_x__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$34
-        sta $24
-        lda #$12
-        sta $25
-        lda #$45
-        sta $10
-        lda #$23
-        sta $11
-        lda #$56
-        sta $0110
-        lda #$34
-        sta $0111
-        lda #$40
-        sta $FF
-        lda #$30
-        sta $00
-        lda #$10
-        sta $0100
-        lda #$FF
-        sta $80
-        lda #$3F
-        sta $81
-        lda #$80
-        sta $2345
-        lda #$33
-        sta $3040
-        lda #$99
-        sta $3456
-        lda #$66
-        sta $1040
-        lda #$FF
-        sta $0302
-        lda #$45
-        pha
-        plp
-        ldx #$04
-        lda #$5A
-        sbc ($20,x)
-        sta $0300
-        php
-        lda #$05
-        pha
-        plp
-        ldx #$20
-        lda #$25
-        sbc ($F0,x)
-        sta $0301
-        php
-        lda #$05
-        pha
-        plp
-        ldx #$FF
-        lda #$33
-        sbc ($00,x)
-        sta $0302
-        php
-        lda #$04
-        pha
-        plp
-        ldx #$00
-        lda #$80
-        sbc ($80,x)
-        sta $0303
-        php
-sbc_ind_x__done:
-        jmp selftest_done
-
-        .org $9C91
-; eor_abs_y
-eor_abs_y__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$A5
-        sta $1235
-        lda #$AA
-        sta $1310
-        lda #$C3
-        sta $2100
-        lda #$FF
-        sta $3FFF
-        lda #$33
-        sta $10
-        lda #$99
-        sta $1210
-        lda #$66
-        sta $2000
-        lda #$FF
-        sta $0302
-        ldy #$05
-        lda #$FF
-        eor $1230,y
-        sta $0300
-        php
-        ldy #$20
-        lda #$0F
-        eor $12F0,y
-        sta $0301
-        php
-        ldy #$FF
-        lda #$C3
-        eor $2001,y
-        sta $0302
-        php
-        ldy #$00
-        lda #$80
-        eor $3FFF,y
-        sta $0303
-        php
-        ldy #$20
-        lda #$0F
-        eor $FFF0,y
-        sta $0304
-        php
-eor_abs_y__done:
-        jmp selftest_done
-
-        .org $9D00
-; jsr_rts
-jsr_rts__s_back:
-        lda #$06
-        sta $030A
-        rts
-
-        .org $9D06
-; bcc
-bcc__reset:
-        ldx #$FF
-        txs
-        lda #$00
-        pha
-        plp
-        bcc bcc__c1_ok
-        php
-        lda #$EE
-        sta $0300
-        jmp bcc__c2
-bcc__c1_ok:
-        php
-        lda #$01
-        sta $0300
-bcc__c2:
-        lda #$CF
-        pha
-        plp
-        bcc bcc__c2_bad
-        php
-        lda #$02
-        sta $0301
-        jmp bcc__c3
-bcc__c2_bad:
-        php
-        lda #$EE
-        sta $0301
-bcc__c3:
-        lda #$CE
-        pha
-        plp
-        jmp bcc__c3_br
-bcc__c3_ok:
-        php
-        lda #$03
-        sta $0302
-        jmp bcc__c4
-bcc__c3_br:
-        bcc bcc__c3_ok
-        php
-        lda #$EE
-        sta $0302
-        jmp bcc__c4
-bcc__c4:
-        lda #$01
-        pha
-        plp
-        bcc bcc__c4_bad
-        php
-        lda #$04
-        sta $0303
-        jmp bcc__c5
-bcc__c4_bad:
-        php
-        lda #$EE
-        sta $0303
-bcc__c5:
-        lda #$00
-        pha
-        plp
-        jmp bcc__c5_br
-bcc__done:
-        jmp selftest_done
-
-        .org $9D6D
-; bcs
-bcs__reset:
-        ldx #$FF
-        txs
-        lda #$01
-        pha
-        plp
-        bcs bcs__c1_ok
-        php
-        lda #$EE
-        sta $0300
-        jmp bcs__c2
-bcs__c1_ok:
-        php
-        lda #$01
-        sta $0300
-bcs__c2:
-        lda #$CE
-        pha
-        plp
-        bcs bcs__c2_bad
-        php
-        lda #$02
-        sta $0301
-        jmp bcs__c3
-bcs__c2_bad:
-        php
-        lda #$EE
-        sta $0301
-bcs__c3:
-        lda #$CF
-        pha
-        plp
-        jmp bcs__c3_br
-bcs__c3_ok:
-        php
-        lda #$03
-        sta $0302
-        jmp bcs__c4
-bcs__c3_br:
-        bcs bcs__c3_ok
-        php
-        lda #$EE
-        sta $0302
-        jmp bcs__c4
-bcs__c4:
-        lda #$00
-        pha
-        plp
-        bcs bcs__c4_bad
-        php
-        lda #$04
-        sta $0303
-        jmp bcs__c5
-bcs__c4_bad:
-        php
-        lda #$EE
-        sta $0303
-bcs__c5:
-        lda #$01
-        pha
-        plp
-        jmp bcs__c5_br
-bcs__done:
-        jmp selftest_done
-
-        .org $9DD4
-; beq
-beq__reset:
-        ldx #$FF
-        txs
-        lda #$02
-        pha
-        plp
-        beq beq__c1_ok
-        php
-        lda #$EE
-        sta $0300
-        jmp beq__c2
-beq__c1_ok:
-        php
-        lda #$01
-        sta $0300
-beq__c2:
-        lda #$CD
-        pha
-        plp
-        beq beq__c2_bad
-        php
-        lda #$02
-        sta $0301
-        jmp beq__c3
-beq__c2_bad:
-        php
-        lda #$EE
-        sta $0301
-beq__c3:
-        lda #$CF
-        pha
-        plp
-        jmp beq__c3_br
-beq__c3_ok:
-        php
-        lda #$03
-        sta $0302
-        jmp beq__c4
-beq__c3_br:
-        beq beq__c3_ok
-        php
-        lda #$EE
-        sta $0302
-        jmp beq__c4
-beq__c4:
-        lda #$00
-        pha
-        plp
-        beq beq__c4_bad
-        php
-        lda #$04
-        sta $0303
-        jmp beq__c5
-beq__c4_bad:
-        php
-        lda #$EE
-        sta $0303
-beq__c5:
-        lda #$02
-        pha
-        plp
-        jmp beq__c5_br
-beq__done:
-        jmp selftest_done
-
-        .org $9E3B
-; bmi
-bmi__reset:
-        ldx #$FF
-        txs
-        lda #$80
-        pha
-        plp
-        bmi bmi__c1_ok
-        php
-        lda #$EE
-        sta $0300
-        jmp bmi__c2
-bmi__c1_ok:
-        php
-        lda #$01
-        sta $0300
-bmi__c2:
-        lda #$4F
-        pha
-        plp
-        bmi bmi__c2_bad
-        php
-        lda #$02
-        sta $0301
-        jmp bmi__c3
-bmi__c2_bad:
-        php
-        lda #$EE
-        sta $0301
-bmi__c3:
-        lda #$CF
-        pha
-        plp
-        jmp bmi__c3_br
-bmi__c3_ok:
-        php
-        lda #$03
-        sta $0302
-        jmp bmi__c4
-bmi__c3_br:
-        bmi bmi__c3_ok
-        php
-        lda #$EE
-        sta $0302
-        jmp bmi__c4
-bmi__c4:
-        lda #$00
-        pha
-        plp
-        bmi bmi__c4_bad
-        php
-        lda #$04
-        sta $0303
-        jmp bmi__c5
-bmi__c4_bad:
-        php
-        lda #$EE
-        sta $0303
-bmi__c5:
-        lda #$80
-        pha
-        plp
-        jmp bmi__c5_br
-bmi__done:
-        jmp selftest_done
-
-        .org $9EA2
-; rol_abs_x
-rol_abs_x__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$2D
-        sta $1235
-        lda #$52
-        sta $1310
-        lda #$80
-        sta $2100
-        lda #$3F
-        sta $3FFF
-        lda #$9E
-        sta $10
-        lda #$99
-        sta $1210
-        lda #$66
-        sta $2000
-        lda #$04
-        pha
-        plp
-        ldx #$05
-        rol $1230,x
-        php
-        lda #$05
-        pha
-        plp
-        ldx #$20
-        rol $12F0,x
-        php
-        lda #$04
-        pha
-        plp
-        ldx #$FF
-        rol $2001,x
-        php
-        lda #$05
-        pha
-        plp
-        ldx #$00
-        rol $3FFF,x
-        php
-        lda #$04
-        pha
-        plp
-        ldx #$20
-        rol $FFF0,x
-        php
-rol_abs_x__done:
-        jmp selftest_done
-
-        .org $9F00
-; jsr_rts
-jsr_rts__s1:
-        lda #$01
-        sta $0310
-        rts
-jsr_rts__s_empty:
-        rts
-jsr_rts__s_flags:
-        php
-        pla
-        sta $030D
-        rts
-jsr_rts__n1:
-        lda #$01
-        sta $0311
-        jsr jsr_rts__n2
-        lda #$05
-        sta $0315
-        rts
-jsr_rts__n2:
-        lda #$02
-        sta $0312
-        jsr jsr_rts__n3
-        lda #$04
-        sta $0314
-        rts
-jsr_rts__n3:
-        lda #$03
-        sta $0313
-        rts
-jsr_rts__s_count:
-        inc $0306
-        rts
-jsr_rts__s_wrap:
-        lda #$07
-        sta $030B
-        rts
-
-        .org $9F39
-; bne
-bne__reset:
-        ldx #$FF
-        txs
-        lda #$00
-        pha
-        plp
-        bne bne__c1_ok
-        php
-        lda #$EE
-        sta $0300
-        jmp bne__c2
-bne__c1_ok:
-        php
-        lda #$01
-        sta $0300
-bne__c2:
-        lda #$CF
-        pha
-        plp
-        bne bne__c2_bad
-        php
-        lda #$02
-        sta $0301
-        jmp bne__c3
-bne__c2_bad:
-        php
-        lda #$EE
-        sta $0301
-bne__c3:
-        lda #$CD
-        pha
-        plp
-        jmp bne__c3_br
-bne__c3_ok:
-        php
-        lda #$03
-        sta $0302
-        jmp bne__c4
-bne__c3_br:
-        bne bne__c3_ok
-        php
-        lda #$EE
-        sta $0302
-        jmp bne__c4
-bne__c4:
-        lda #$02
-        pha
-        plp
-        bne bne__c4_bad
-        php
-        lda #$04
-        sta $0303
-        jmp bne__c5
-bne__c4_bad:
-        php
-        lda #$EE
-        sta $0303
-bne__c5:
-        lda #$00
-        pha
-        plp
-        jmp bne__c5_br
-bne__done:
-        jmp selftest_done
-
-        .org $9FA0
-; bpl
-bpl__reset:
-        ldx #$FF
-        txs
-        lda #$00
-        pha
-        plp
-        bpl bpl__c1_ok
-        php
-        lda #$EE
-        sta $0300
-        jmp bpl__c2
-bpl__c1_ok:
-        php
-        lda #$01
-        sta $0300
-bpl__c2:
-        lda #$CF
-        pha
-        plp
-        bpl bpl__c2_bad
-        php
-        lda #$02
-        sta $0301
-        jmp bpl__c3
-bpl__c2_bad:
-        php
-        lda #$EE
-        sta $0301
-bpl__c3:
-        lda #$4F
-        pha
-        plp
-        jmp bpl__c3_br
-bpl__c3_ok:
-        php
-        lda #$03
-        sta $0302
-        jmp bpl__c4
-bpl__c3_br:
-        bpl bpl__c3_ok
-        php
-        lda #$EE
-        sta $0302
-        jmp bpl__c4
-bpl__c4:
-        lda #$80
-        pha
-        plp
-        bpl bpl__c4_bad
-        php
-        lda #$04
-        sta $0303
-        jmp bpl__c5
-bpl__c4_bad:
-        php
-        lda #$EE
-        sta $0303
-bpl__c5:
-        lda #$00
-        pha
-        plp
-        jmp bpl__c5_br
-bpl__done:
-        jmp selftest_done
-
-        .org $A007
-; bvc
-bvc__reset:
-        ldx #$FF
-        txs
-        lda #$00
-        pha
-        plp
-        bvc bvc__c1_ok
-        php
-        lda #$EE
-        sta $0300
-        jmp bvc__c2
-bvc__c1_ok:
-        php
-        lda #$01
-        sta $0300
-bvc__c2:
-        lda #$CF
-        pha
-        plp
-        bvc bvc__c2_bad
-        php
-        lda #$02
-        sta $0301
-        jmp bvc__c3
-bvc__c2_bad:
-        php
-        lda #$EE
-        sta $0301
-bvc__c3:
-        lda #$8F
-        pha
-        plp
-        jmp bvc__c3_br
-bvc__c3_ok:
-        php
-        lda #$03
-        sta $0302
-        jmp bvc__c4
-bvc__c3_br:
-        bvc bvc__c3_ok
-        php
-        lda #$EE
-        sta $0302
-        jmp bvc__c4
-bvc__c4:
-        lda #$40
-        pha
-        plp
-        bvc bvc__c4_bad
-        php
-        lda #$04
-        sta $0303
-        jmp bvc__c5
-bvc__c4_bad:
-        php
-        lda #$EE
-        sta $0303
-bvc__c5:
-        lda #$00
-        pha
-        plp
-        jmp bvc__c5_br
-bvc__done:
-        jmp selftest_done
-
-        .org $A06E
-; bvs
-bvs__reset:
-        ldx #$FF
-        txs
-        lda #$40
-        pha
-        plp
-        bvs bvs__c1_ok
-        php
-        lda #$EE
-        sta $0300
-        jmp bvs__c2
-bvs__c1_ok:
-        php
-        lda #$01
-        sta $0300
-bvs__c2:
-        lda #$8F
-        pha
-        plp
-        bvs bvs__c2_bad
-        php
-        lda #$02
-        sta $0301
-        jmp bvs__c3
-bvs__c2_bad:
-        php
-        lda #$EE
-        sta $0301
-bvs__c3:
-        lda #$CF
-        pha
-        plp
-        jmp bvs__c3_br
-bvs__c3_ok:
-        php
-        lda #$03
-        sta $0302
-        jmp bvs__c4
-bvs__c3_br:
-        bvs bvs__c3_ok
-        php
-        lda #$EE
-        sta $0302
-        jmp bvs__c4
-bvs__c4:
-        lda #$00
-        pha
-        plp
-        bvs bvs__c4_bad
-        php
-        lda #$04
-        sta $0303
-        jmp bvs__c5
-bvs__c4_bad:
-        php
-        lda #$EE
-        sta $0303
-bvs__c5:
-        lda #$40
-        pha
-        plp
-        jmp bvs__c5_br
-bvs__done:
-        jmp selftest_done
-
-        .org $A0D5
-; dex
-dex__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$FF
-        sta $0302
-        ldx #$5B
-        dex
-        stx $0300
-        php
-        ldx #$00
-        dex
-        stx $0301
-        php
-        ldx #$01
-        dex
-        stx $0302
-        php
-        ldx #$80
-        dex
-        stx $0303
-        php
-dex__done:
-        jmp selftest_done
-
-        .org $A100
-; rts
-rts__r2_bad:
-        lda #$E2
-        sta $0301
-        jmp rts__c3
-
-        .org $A108
-; cmp_abs_y
-cmp_abs_y__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$5A
-        sta $1235
-        lda #$A5
-        sta $1310
-        lda #$01
-        sta $2100
-        lda #$02
-        sta $3FFF
-        lda #$1C
-        sta $10
-        lda #$33
-        sta $1210
-        lda #$CC
-        sta $2000
-        ldy #$05
-        lda #$5A
-        cmp $1230,y
-        sta $0300
-        php
-        ldy #$20
-        lda #$5A
-        cmp $12F0,y
-        sta $0301
-        php
-        ldy #$FF
-        lda #$80
-        cmp $2001,y
-        sta $0302
-        php
-        ldy #$00
-        lda #$01
-        cmp $3FFF,y
-        sta $0303
-        php
-        ldy #$20
-        lda #$3C
-        cmp $FFF0,y
-        sta $0304
-        php
-cmp_abs_y__done:
-        jmp selftest_done
-
-        .org $A16B
-; ora_abs_x
-ora_abs_x__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$0A
-        sta $1235
-        lda #$25
-        sta $1310
-        lda #$0F
-        sta $3FFF
-        lda #$0C
-        sta $10
-        lda #$99
-        sta $1210
-        lda #$66
-        sta $2000
-        lda #$FF
-        sta $0302
-        ldx #$05
-        lda #$50
-        ora $1230,x
-        sta $0300
-        php
-        ldx #$20
-        lda #$80
-        ora $12F0,x
-        sta $0301
-        php
-        ldx #$FF
-        lda #$00
-        ora $2001,x
-        sta $0302
-        php
-        ldx #$00
-        lda #$70
-        ora $3FFF,x
-        sta $0303
-        php
-        ldx #$20
-        lda #$30
-        ora $FFF0,x
-        sta $0304
-        php
-ora_abs_x__done:
-        jmp selftest_done
-
-        .org $A1CE
-; asl_abs
-asl_abs__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$2D
-        sta $1234
-        lda #$52
-        sta $3FFF
-        lda #$80
-        sta $0200
-        lda #$3F
-        sta $0100
-        lda #$99
-        sta $00
-        asl $1234
-        php
-        asl $3FFF
-        php
-        asl $0200
-        php
-        asl $0100
-        php
-asl_abs__done:
-        jmp selftest_done
-
-        .org $A200
-; rts
-rts__r2:
-        tsx
-        stx $0311
-        php
-        pla
-        sta $0321
-        lda #$02
-        sta $0301
-        jmp rts__c3
-
-        .org $A211
-; ora_abs_y
-ora_abs_y__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$0A
-        sta $1235
-        lda #$25
-        sta $1310
-        lda #$0F
-        sta $3FFF
-        lda #$0C
-        sta $10
-        lda #$99
-        sta $1210
-        lda #$66
-        sta $2000
-        lda #$FF
-        sta $0302
-        ldy #$05
-        lda #$50
-        ora $1230,y
-        sta $0300
-        php
-        ldy #$20
-        lda #$80
-        ora $12F0,y
-        sta $0301
-        php
-        ldy #$FF
-        lda #$00
-        ora $2001,y
-        sta $0302
-        php
-        ldy #$00
-        lda #$70
-        ora $3FFF,y
-        sta $0303
-        php
-        ldy #$20
-        lda #$30
-        ora $FFF0,y
-        sta $0304
-        php
-ora_abs_y__done:
-        jmp selftest_done
-
-        .org $A274
-; sta_ind_y
-sta_ind_y__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$30
-        sta $20
-        lda #$12
-        sta $21
-        lda #$F0
-        sta $22
-        lda #$12
-        sta $23
-        lda #$01
-        sta $FF
-        lda #$20
-        sta $00
-        lda #$30
-        sta $0100
-        lda #$FF
-        sta $80
-        lda #$3F
-        sta $81
-        lda #$F0
-        sta $82
-        lda #$FF
-        sta $83
-        lda #$FF
-        sta $2100
-        ldy #$04
-        lda #$5A
-        sta ($20),y
-        php
-        ldy #$20
-        lda #$A5
-        sta ($22),y
-        php
-        ldy #$FF
-        lda #$00
-        sta ($FF),y
-        php
-        ldy #$00
-        lda #$7F
-        sta ($80),y
-        php
-        ldy #$20
-        lda #$3C
-        sta ($82),y
-        php
-sta_ind_y__done:
-        jmp selftest_done
-
-        .org $A2D3
-; dec_abs
-dec_abs__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$5B
-        sta $1234
-        lda #$01
-        sta $0200
-        lda #$80
-        sta $0100
-        lda #$99
-        sta $00
-        dec $1234
-        php
-        dec $3FFF
-        php
-        dec $0200
-        php
-        dec $0100
-        php
-dec_abs__done:
-        jmp selftest_done
-
-        .org $A300
-; rts
-rts__r3:
-        tsx
-        stx $0312
-        php
-        pla
-        sta $0322
-        lda #$03
-        sta $0302
-        jmp rts__done
-
-        .org $A311
 table:
         .byte "adc_abs",0
-        .word adc_abs__reset,adc_abs__done
+        .word $4399,$43EC
         .byte $38,$00,$99,$39,$FC,$34,$39,$FD,$37,$39,$FE,$F4
         .byte $39,$FF,$34,$02,$00,$01,$03,$00,$5A,$03,$01,$A5
         .byte $03,$03,$7F,$12,$34,$0A,$3F,$FF,$54,$00
-        .byte $38,$39,$02,$03,$12,$3F,$00
+        .byte $02,$03,$12,$3F,$00
         .byte "adc_abs_x",0
-        .word adc_abs_x__reset,adc_abs_x__done
+        .word $4907,$497B
         .byte $38,$10,$1E,$39,$FB,$34,$39,$FC,$34,$39,$FD,$37
         .byte $39,$FE,$F4,$39,$FF,$34,$03,$00,$5A,$03,$01,$A5
         .byte $03,$03,$7F,$03,$04,$3C,$12,$10,$99,$12,$35,$0A
         .byte $13,$10,$54,$20,$00,$66,$21,$00,$01,$00
-        .byte $38,$39,$03,$12,$13,$20,$21,$00
+        .byte $03,$12,$13,$20,$21,$00
         .byte "adc_abs_y",0
-        .word adc_abs_y__reset,adc_abs_y__done
+        .word $4A7A,$4AEE
         .byte $38,$10,$1E,$39,$FB,$34,$39,$FC,$34,$39,$FD,$37
         .byte $39,$FE,$F4,$39,$FF,$34,$03,$00,$5A,$03,$01,$A5
         .byte $03,$03,$7F,$03,$04,$3C,$12,$10,$99,$12,$35,$0A
         .byte $13,$10,$54,$20,$00,$66,$21,$00,$01,$00
-        .byte $38,$39,$03,$12,$13,$20,$21,$00
+        .byte $03,$12,$13,$20,$21,$00
         .byte "adc_imm",0
-        .word adc_imm__reset,adc_imm__done
+        .word $487A,$48F0
         .byte $39,$F8,$34,$39,$F9,$F4,$39,$FA,$37,$39,$FB,$34
         .byte $39,$FC,$77,$39,$FD,$37,$39,$FE,$F4,$39,$FF,$34
         .byte $03,$00,$02,$03,$01,$80,$03,$04,$03,$03,$06,$80
         .byte $03,$07,$30,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "adc_ind_x",0
-        .word adc_ind_x__reset,adc_ind_x__done
+        .word $5135,$51C1
         .byte $38,$00,$30,$38,$10,$45,$38,$11,$23,$38,$24,$34
         .byte $38,$25,$12,$38,$80,$FF,$38,$81,$3F,$38,$FF,$40
         .byte $39,$00,$10,$39,$10,$56,$39,$11,$34,$39,$FC,$34
         .byte $39,$FD,$37,$39,$FE,$F4,$39,$FF,$34,$03,$00,$5A
         .byte $03,$01,$A5,$03,$03,$7F,$10,$40,$66,$12,$34,$0A
         .byte $23,$45,$54,$30,$40,$01,$34,$56,$99,$00
-        .byte $38,$39,$03,$10,$12,$23,$30,$34,$00
+        .byte $03,$10,$12,$23,$30,$34,$00
         .byte "adc_ind_y",0
-        .word adc_ind_y__reset,adc_ind_y__done
+        .word $4E19,$4EBA
         .byte $38,$00,$20,$38,$10,$1E,$38,$20,$30,$38,$21,$12
         .byte $38,$22,$F0,$38,$23,$12,$38,$80,$FF,$38,$81,$3F
         .byte $38,$82,$F0,$38,$83,$FF,$38,$FF,$01,$39,$00,$30
@@ -4712,51 +666,51 @@ table:
         .byte $39,$FF,$34,$03,$00,$5A,$03,$01,$A5,$03,$03,$7F
         .byte $03,$04,$3C,$12,$10,$99,$12,$34,$0A,$13,$10,$54
         .byte $20,$00,$66,$21,$00,$01,$31,$00,$77,$00
-        .byte $38,$39,$03,$12,$13,$20,$21,$31,$00
+        .byte $03,$12,$13,$20,$21,$31,$00
         .byte "adc_zp",0
-        .word adc_zp__reset,adc_zp__done
+        .word $4C19,$4C61
         .byte $38,$00,$0A,$38,$80,$01,$38,$FF,$54,$39,$FC,$34
         .byte $39,$FD,$37,$39,$FE,$F4,$39,$FF,$34,$03,$00,$5A
         .byte $03,$01,$A5,$03,$03,$7F,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "adc_zp_x",0
-        .word adc_zp_x__reset,adc_zp_x__done
+        .word $56A3,$56FD
         .byte $38,$10,$54,$38,$30,$0A,$38,$80,$01,$39,$10,$99
         .byte $39,$80,$66,$39,$FC,$34,$39,$FD,$37,$39,$FE,$F4
         .byte $39,$FF,$34,$03,$00,$5A,$03,$01,$A5,$03,$03,$7F
         .byte $00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "and_abs",0
-        .word and_abs__reset,and_abs__done
+        .word $5399,$53E1
         .byte $38,$00,$99,$39,$00,$FF,$39,$FC,$75,$39,$FD,$77
         .byte $39,$FE,$F5,$39,$FF,$75,$02,$00,$F0,$03,$00,$50
         .byte $03,$01,$A5,$03,$03,$7F,$12,$34,$5A,$3F,$FF,$A5
         .byte $00
-        .byte $38,$39,$02,$03,$12,$3F,$00
+        .byte $02,$03,$12,$3F,$00
         .byte "and_abs_x",0
-        .word and_abs_x__reset,and_abs_x__done
+        .word $547A,$54DF
         .byte $38,$10,$FF,$39,$FB,$75,$39,$FC,$75,$39,$FD,$77
         .byte $39,$FE,$F5,$39,$FF,$75,$03,$00,$50,$03,$01,$A5
         .byte $03,$03,$7F,$03,$04,$3C,$12,$10,$99,$12,$35,$5A
         .byte $13,$10,$A5,$20,$00,$66,$21,$00,$F0,$3F,$FF,$FF
         .byte $00
-        .byte $38,$39,$03,$12,$13,$20,$21,$3F,$00
+        .byte $03,$12,$13,$20,$21,$3F,$00
         .byte "and_abs_y",0
-        .word and_abs_y__reset,and_abs_y__done
+        .word $5507,$556C
         .byte $38,$10,$FF,$39,$FB,$75,$39,$FC,$75,$39,$FD,$77
         .byte $39,$FE,$F5,$39,$FF,$75,$03,$00,$50,$03,$01,$A5
         .byte $03,$03,$7F,$03,$04,$3C,$12,$10,$99,$12,$35,$5A
         .byte $13,$10,$A5,$20,$00,$66,$21,$00,$F0,$3F,$FF,$FF
         .byte $00
-        .byte $38,$39,$03,$12,$13,$20,$21,$3F,$00
+        .byte $03,$12,$13,$20,$21,$3F,$00
         .byte "and_imm",0
-        .word and_imm__reset,and_imm__done
+        .word $65D8,$6611
         .byte $39,$FB,$77,$39,$FC,$75,$39,$FD,$77,$39,$FE,$F5
         .byte $39,$FF,$75,$03,$00,$50,$03,$01,$A5,$03,$03,$7F
         .byte $00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "and_ind_x",0
-        .word and_ind_x__reset,and_ind_x__done
+        .word $4307,$4388
         .byte $38,$00,$30,$38,$10,$45,$38,$11,$23,$38,$24,$34
         .byte $38,$25,$12,$38,$80,$FF,$38,$81,$3F,$38,$FF,$40
         .byte $39,$00,$10,$39,$10,$56,$39,$11,$34,$39,$FC,$75
@@ -4764,9 +718,9 @@ table:
         .byte $03,$01,$A5,$03,$03,$7F,$10,$40,$66,$12,$34,$5A
         .byte $23,$45,$A5,$30,$40,$F0,$34,$56,$99,$3F,$FF,$FF
         .byte $00
-        .byte $38,$39,$03,$10,$12,$23,$30,$34,$3F,$00
+        .byte $03,$10,$12,$23,$30,$34,$3F,$00
         .byte "and_ind_y",0
-        .word and_ind_y__reset,and_ind_y__done
+        .word $4069,$40FB
         .byte $38,$00,$20,$38,$10,$FF,$38,$20,$30,$38,$21,$12
         .byte $38,$22,$F0,$38,$23,$12,$38,$80,$FF,$38,$81,$3F
         .byte $38,$82,$F0,$38,$83,$FF,$38,$FF,$01,$39,$00,$30
@@ -4775,185 +729,185 @@ table:
         .byte $03,$04,$3C,$12,$10,$99,$12,$34,$5A,$13,$10,$A5
         .byte $20,$00,$66,$21,$00,$F0,$31,$00,$77,$3F,$FF,$FF
         .byte $00
-        .byte $38,$39,$03,$12,$13,$20,$21,$31,$3F,$00
+        .byte $03,$12,$13,$20,$21,$31,$3F,$00
         .byte "and_zp",0
-        .word and_zp__reset,and_zp__done
+        .word $649F,$64DB
         .byte $38,$00,$5A,$38,$7F,$FF,$38,$80,$F0,$38,$FF,$A5
         .byte $39,$FC,$75,$39,$FD,$77,$39,$FE,$F5,$39,$FF,$75
         .byte $03,$00,$50,$03,$01,$A5,$03,$03,$7F,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "and_zp_x",0
-        .word and_zp_x__reset,and_zp_x__done
+        .word $4599,$45E7
         .byte $38,$10,$A5,$38,$30,$5A,$38,$40,$FF,$38,$80,$F0
         .byte $39,$10,$99,$39,$80,$66,$39,$FC,$75,$39,$FD,$77
         .byte $39,$FE,$F5,$39,$FF,$75,$03,$00,$50,$03,$01,$A5
         .byte $03,$03,$7F,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "asl_abs",0
-        .word asl_abs__reset,asl_abs__done
+        .word $6AFC,$6B2B
         .byte $38,$00,$99,$39,$00,$7E,$39,$FC,$74,$39,$FD,$77
         .byte $39,$FE,$F4,$39,$FF,$74,$12,$34,$5A,$3F,$FF,$A4
         .byte $00
-        .byte $38,$39,$02,$12,$3F,$00
+        .byte $02,$12,$3F,$00
         .byte "asl_abs_x",0
-        .word asl_abs_x__reset,asl_abs_x__done
+        .word $5EA8,$5EEF
         .byte $38,$10,$3C,$39,$FB,$75,$39,$FC,$74,$39,$FD,$77
         .byte $39,$FE,$F4,$39,$FF,$74,$12,$10,$99,$12,$35,$5A
         .byte $13,$10,$A4,$20,$00,$66,$3F,$FF,$7E,$00
-        .byte $38,$39,$12,$13,$20,$21,$3F,$00
+        .byte $12,$13,$20,$21,$3F,$00
         .byte "asl_acc",0
-        .word asl_acc__reset,asl_acc__done
+        .word $51C4,$51EC
         .byte $39,$FC,$77,$39,$FD,$F4,$39,$FE,$75,$39,$FF,$74
         .byte $03,$00,$5A,$03,$01,$02,$03,$02,$80,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "asl_zp",0
-        .word asl_zp__reset,asl_zp__done
+        .word $6EB9,$6EDC
         .byte $38,$00,$5A,$38,$7F,$7E,$38,$FF,$A4,$39,$FC,$74
         .byte $39,$FD,$77,$39,$FE,$F4,$39,$FF,$74,$00
-        .byte $38,$39,$00
+        .byte $00
         .byte "asl_zp_x",0
-        .word asl_zp_x__reset,asl_zp_x__done
+        .word $6773,$67A8
         .byte $38,$10,$A4,$38,$30,$5A,$38,$40,$7E,$39,$10,$99
         .byte $39,$80,$66,$39,$FC,$74,$39,$FD,$77,$39,$FE,$F4
         .byte $39,$FF,$74,$00
-        .byte $38,$39,$00
+        .byte $00
         .byte "bcc",0
-        .word bcc__reset,bcc__done
+        .word $57D9,$583D
         .byte $39,$FA,$FE,$39,$FB,$30,$39,$FC,$31,$39,$FD,$FE
         .byte $39,$FE,$FF,$39,$FF,$30,$03,$00,$01,$03,$01,$02
         .byte $03,$02,$03,$03,$03,$04,$03,$04,$05,$03,$05,$06
         .byte $00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "bcs",0
-        .word bcs__reset,bcs__done
+        .word $5840,$58A4
         .byte $39,$FA,$FF,$39,$FB,$31,$39,$FC,$30,$39,$FD,$FF
         .byte $39,$FE,$FE,$39,$FF,$31,$03,$00,$01,$03,$01,$02
         .byte $03,$02,$03,$03,$03,$04,$03,$04,$05,$03,$05,$06
         .byte $00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "beq",0
-        .word beq__reset,beq__done
+        .word $5933,$5997
         .byte $39,$FA,$FF,$39,$FB,$32,$39,$FC,$30,$39,$FD,$FF
         .byte $39,$FE,$FD,$39,$FF,$32,$03,$00,$01,$03,$01,$02
         .byte $03,$02,$03,$03,$03,$04,$03,$04,$05,$03,$05,$06
         .byte $00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "bit_abs",0
-        .word bit_abs__reset,bit_abs__done
+        .word $5FBA,$5FFD
         .byte $38,$00,$99,$39,$00,$80,$39,$FC,$B5,$39,$FD,$75
         .byte $39,$FE,$35,$39,$FF,$F7,$02,$00,$40,$03,$00,$01
         .byte $03,$01,$FF,$03,$02,$40,$03,$03,$80,$12,$34,$C0
         .byte $3F,$FF,$3F,$00
-        .byte $38,$39,$02,$03,$12,$3F,$00
+        .byte $02,$03,$12,$3F,$00
         .byte "bit_zp",0
-        .word bit_zp__reset,bit_zp__done
+        .word $668B,$66C2
         .byte $38,$00,$C0,$38,$7F,$80,$38,$80,$40,$38,$FF,$3F
         .byte $39,$FC,$B5,$39,$FD,$75,$39,$FE,$35,$39,$FF,$F7
         .byte $03,$00,$01,$03,$01,$FF,$03,$02,$40,$03,$03,$80
         .byte $00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "bmi",0
-        .word bmi__reset,bmi__done
+        .word $5A07,$5A6B
         .byte $39,$FA,$FF,$39,$FB,$B0,$39,$FC,$30,$39,$FD,$FF
         .byte $39,$FE,$7F,$39,$FF,$B0,$03,$00,$01,$03,$01,$02
         .byte $03,$02,$03,$03,$03,$04,$03,$04,$05,$03,$05,$06
         .byte $00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "bne",0
-        .word bne__reset,bne__done
+        .word $5A6E,$5AD2
         .byte $39,$FA,$FD,$39,$FB,$30,$39,$FC,$32,$39,$FD,$FD
         .byte $39,$FE,$FF,$39,$FF,$30,$03,$00,$01,$03,$01,$02
         .byte $03,$02,$03,$03,$03,$04,$03,$04,$05,$03,$05,$06
         .byte $00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "bpl",0
-        .word bpl__reset,bpl__done
+        .word $5B06,$5B6A
         .byte $39,$FA,$7F,$39,$FB,$30,$39,$FC,$B0,$39,$FD,$7F
         .byte $39,$FE,$FF,$39,$FF,$30,$03,$00,$01,$03,$01,$02
         .byte $03,$02,$03,$03,$03,$04,$03,$04,$05,$03,$05,$06
         .byte $00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "brk",0
-        .word brk__reset,brk__handler
-        .byte $39,$EC,$34,$39,$ED,$30,$39,$EF,$90,$39,$FC,$FF
-        .byte $39,$FD,$FB,$39,$FE,$7E,$39,$FF,$97,$03,$00,$01
+        .word $5370,$4F00
+        .byte $39,$EC,$34,$39,$ED,$30,$39,$EF,$4C,$39,$FC,$FF
+        .byte $39,$FD,$FB,$39,$FE,$7E,$39,$FF,$53,$03,$00,$01
         .byte $03,$01,$02,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "brk_rti",0
-        .word brk_rti__reset,brk_rti__handler
+        .word $4507,$5100
         .byte $39,$F9,$B4,$39,$FA,$B4,$39,$FB,$28,$39,$FC,$77
-        .byte $39,$FD,$73,$39,$FF,$92,$03,$00,$34,$03,$01,$FB
+        .byte $39,$FD,$73,$39,$FF,$4E,$03,$00,$34,$03,$01,$FB
         .byte $03,$02,$FF,$03,$03,$FF,$03,$04,$30,$03,$06,$02
         .byte $03,$07,$71,$03,$08,$FF,$03,$0A,$04,$03,$10,$04
         .byte $03,$21,$99,$03,$32,$56,$03,$33,$77,$03,$40,$CB
         .byte $03,$41,$34,$03,$42,$56,$03,$43,$FF,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "bvc",0
-        .word bvc__reset,bvc__done
+        .word $5B6D,$5BD1
         .byte $39,$FA,$BF,$39,$FB,$30,$39,$FC,$70,$39,$FD,$BF
         .byte $39,$FE,$FF,$39,$FF,$30,$03,$00,$01,$03,$01,$02
         .byte $03,$02,$03,$03,$03,$04,$03,$04,$05,$03,$05,$06
         .byte $00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "bvs",0
-        .word bvs__reset,bvs__done
+        .word $5BD4,$5C38
         .byte $39,$FA,$FF,$39,$FB,$70,$39,$FC,$30,$39,$FD,$FF
         .byte $39,$FE,$BF,$39,$FF,$70,$03,$00,$01,$03,$01,$02
         .byte $03,$02,$03,$03,$03,$04,$03,$04,$05,$03,$05,$06
         .byte $00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "clc",0
-        .word clc__reset,clc__done
+        .word $54E2,$54FD
         .byte $39,$FC,$FE,$39,$FD,$30,$39,$FE,$30,$39,$FF,$FE
         .byte $00
-        .byte $38,$39,$00
+        .byte $00
         .byte "cld",0
-        .word cld__reset,cld__done
+        .word $6FD3,$6FEE
         .byte $39,$FC,$F7,$39,$FD,$30,$39,$FE,$30,$39,$FF,$F7
         .byte $00
-        .byte $38,$39,$00
+        .byte $00
         .byte "cli",0
-        .word cli__reset,cli__done
+        .word $6FF1,$700C
         .byte $39,$FC,$FB,$39,$FD,$30,$39,$FE,$30,$39,$FF,$FB
         .byte $00
-        .byte $38,$39,$00
+        .byte $00
         .byte "clv",0
-        .word clv__reset,clv__done
+        .word $700F,$702A
         .byte $39,$FC,$BF,$39,$FD,$30,$39,$FE,$30,$39,$FF,$BF
         .byte $00
-        .byte $38,$39,$00
+        .byte $00
         .byte "cmp_abs",0
-        .word cmp_abs__reset,cmp_abs__done
+        .word $6231,$6274
         .byte $38,$00,$99,$39,$00,$02,$39,$FC,$F4,$39,$FD,$75
         .byte $39,$FE,$F4,$39,$FF,$77,$02,$00,$01,$03,$00,$5A
         .byte $03,$01,$5A,$03,$02,$80,$03,$03,$01,$12,$34,$5A
         .byte $3F,$FF,$A5,$00
-        .byte $38,$39,$02,$03,$12,$3F,$00
+        .byte $02,$03,$12,$3F,$00
         .byte "cmp_abs_x",0
-        .word cmp_abs_x__reset,cmp_abs_x__done
+        .word $4D99,$4DF9
         .byte $38,$10,$1C,$39,$FB,$75,$39,$FC,$F4,$39,$FD,$75
         .byte $39,$FE,$F4,$39,$FF,$77,$03,$00,$5A,$03,$01,$5A
         .byte $03,$02,$80,$03,$03,$01,$03,$04,$3C,$12,$10,$33
         .byte $12,$35,$5A,$13,$10,$A5,$20,$00,$CC,$21,$00,$01
         .byte $3F,$FF,$02,$00
-        .byte $38,$39,$03,$12,$13,$20,$21,$3F,$00
+        .byte $03,$12,$13,$20,$21,$3F,$00
         .byte "cmp_abs_y",0
-        .word cmp_abs_y__reset,cmp_abs_y__done
+        .word $5599,$55F9
         .byte $38,$10,$1C,$39,$FB,$75,$39,$FC,$F4,$39,$FD,$75
         .byte $39,$FE,$F4,$39,$FF,$77,$03,$00,$5A,$03,$01,$5A
         .byte $03,$02,$80,$03,$03,$01,$03,$04,$3C,$12,$10,$33
         .byte $12,$35,$5A,$13,$10,$A5,$20,$00,$CC,$21,$00,$01
         .byte $3F,$FF,$02,$00
-        .byte $38,$39,$03,$12,$13,$20,$21,$3F,$00
+        .byte $03,$12,$13,$20,$21,$3F,$00
         .byte "cmp_imm",0
-        .word cmp_imm__reset,cmp_imm__done
+        .word $51FB,$5261
         .byte $39,$F7,$FC,$39,$F8,$77,$39,$F9,$77,$39,$FA,$F5
         .byte $39,$FB,$F4,$39,$FC,$F4,$39,$FD,$75,$39,$FE,$F4
         .byte $39,$FF,$77,$03,$00,$5A,$03,$01,$5A,$03,$02,$80
         .byte $03,$03,$01,$03,$05,$FF,$03,$07,$10,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "cmp_ind_x",0
-        .word cmp_ind_x__reset,cmp_ind_x__done
+        .word $467A,$46F6
         .byte $38,$00,$30,$38,$10,$45,$38,$11,$23,$38,$24,$34
         .byte $38,$25,$12,$38,$80,$FF,$38,$81,$3F,$38,$FF,$40
         .byte $39,$00,$10,$39,$10,$56,$39,$11,$34,$39,$FC,$F4
@@ -4961,9 +915,9 @@ table:
         .byte $03,$01,$5A,$03,$02,$80,$03,$03,$01,$10,$40,$CC
         .byte $12,$34,$5A,$23,$45,$A5,$30,$40,$01,$34,$56,$33
         .byte $3F,$FF,$02,$00
-        .byte $38,$39,$03,$10,$12,$23,$30,$34,$3F,$00
+        .byte $03,$10,$12,$23,$30,$34,$3F,$00
         .byte "cmp_ind_y",0
-        .word cmp_ind_y__reset,cmp_ind_y__done
+        .word $4FA2,$502F
         .byte $38,$00,$20,$38,$10,$1C,$38,$20,$30,$38,$21,$12
         .byte $38,$22,$F0,$38,$23,$12,$38,$80,$FF,$38,$81,$3F
         .byte $38,$82,$F0,$38,$83,$FF,$38,$FF,$01,$39,$00,$30
@@ -4972,127 +926,127 @@ table:
         .byte $03,$03,$01,$03,$04,$3C,$12,$10,$EE,$12,$34,$5A
         .byte $13,$10,$A5,$20,$00,$22,$21,$00,$01,$31,$00,$88
         .byte $3F,$FF,$02,$00
-        .byte $38,$39,$03,$12,$13,$20,$21,$31,$3F,$00
+        .byte $03,$12,$13,$20,$21,$31,$3F,$00
         .byte "cmp_zp",0
-        .word cmp_zp__reset,cmp_zp__done
+        .word $66C5,$66FC
         .byte $38,$00,$5A,$38,$7F,$02,$38,$80,$01,$38,$FF,$A5
         .byte $39,$FC,$F4,$39,$FD,$75,$39,$FE,$F4,$39,$FF,$77
         .byte $03,$00,$5A,$03,$01,$5A,$03,$02,$80,$03,$03,$01
         .byte $00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "cmp_zp_x",0
-        .word cmp_zp_x__reset,cmp_zp_x__done
+        .word $4B99,$4BE2
         .byte $38,$10,$A5,$38,$30,$5A,$38,$40,$02,$38,$80,$01
         .byte $39,$10,$33,$39,$80,$CC,$39,$FC,$F4,$39,$FD,$75
         .byte $39,$FE,$F4,$39,$FF,$77,$03,$00,$5A,$03,$01,$5A
         .byte $03,$02,$80,$03,$03,$01,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "cpx_abs",0
-        .word cpx_abs__reset,cpx_abs__done
+        .word $6277,$62BA
         .byte $38,$00,$99,$39,$00,$02,$39,$FC,$F4,$39,$FD,$75
         .byte $39,$FE,$F4,$39,$FF,$77,$02,$00,$01,$03,$00,$5A
         .byte $03,$01,$5A,$03,$02,$80,$03,$03,$01,$12,$34,$5A
         .byte $3F,$FF,$A5,$00
-        .byte $38,$39,$02,$03,$12,$3F,$00
+        .byte $02,$03,$12,$3F,$00
         .byte "cpx_imm",0
-        .word cpx_imm__reset,cpx_imm__done
+        .word $527A,$52E0
         .byte $39,$F7,$FC,$39,$F8,$77,$39,$F9,$77,$39,$FA,$F5
         .byte $39,$FB,$F4,$39,$FC,$F4,$39,$FD,$75,$39,$FE,$F4
         .byte $39,$FF,$77,$03,$00,$5A,$03,$01,$5A,$03,$02,$80
         .byte $03,$03,$01,$03,$05,$FF,$03,$07,$10,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "cpx_zp",0
-        .word cpx_zp__reset,cpx_zp__done
+        .word $66FF,$6736
         .byte $38,$00,$5A,$38,$7F,$02,$38,$80,$01,$38,$FF,$A5
         .byte $39,$FC,$F4,$39,$FD,$75,$39,$FE,$F4,$39,$FF,$77
         .byte $03,$00,$5A,$03,$01,$5A,$03,$02,$80,$03,$03,$01
         .byte $00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "cpy_abs",0
-        .word cpy_abs__reset,cpy_abs__done
+        .word $62BD,$6300
         .byte $38,$00,$99,$39,$00,$02,$39,$FC,$F4,$39,$FD,$75
         .byte $39,$FE,$F4,$39,$FF,$77,$02,$00,$01,$03,$00,$5A
         .byte $03,$01,$5A,$03,$02,$80,$03,$03,$01,$12,$34,$5A
         .byte $3F,$FF,$A5,$00
-        .byte $38,$39,$02,$03,$12,$3F,$00
+        .byte $02,$03,$12,$3F,$00
         .byte "cpy_imm",0
-        .word cpy_imm__reset,cpy_imm__done
+        .word $5307,$536D
         .byte $39,$F7,$FC,$39,$F8,$77,$39,$F9,$77,$39,$FA,$F5
         .byte $39,$FB,$F4,$39,$FC,$F4,$39,$FD,$75,$39,$FE,$F4
         .byte $39,$FF,$77,$03,$00,$5A,$03,$01,$5A,$03,$02,$80
         .byte $03,$03,$01,$03,$05,$FF,$03,$07,$10,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "cpy_zp",0
-        .word cpy_zp__reset,cpy_zp__done
+        .word $6739,$6770
         .byte $38,$00,$5A,$38,$7F,$02,$38,$80,$01,$38,$FF,$A5
         .byte $39,$FC,$F4,$39,$FD,$75,$39,$FE,$F4,$39,$FF,$77
         .byte $03,$00,$5A,$03,$01,$5A,$03,$02,$80,$03,$03,$01
         .byte $00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "dec_abs",0
-        .word dec_abs__reset,dec_abs__done
+        .word $6C25,$6C4F
         .byte $38,$00,$99,$39,$00,$7F,$39,$FC,$75,$39,$FD,$77
         .byte $39,$FE,$F5,$39,$FF,$75,$12,$34,$5A,$3F,$FF,$FF
         .byte $00
-        .byte $38,$39,$02,$12,$3F,$00
+        .byte $02,$12,$3F,$00
         .byte "dec_abs_x",0
-        .word dec_abs_x__reset,dec_abs_x__done
+        .word $6349,$638B
         .byte $38,$10,$3C,$39,$FB,$75,$39,$FC,$75,$39,$FD,$77
         .byte $39,$FE,$F5,$39,$FF,$75,$12,$10,$99,$12,$35,$5A
         .byte $13,$10,$FF,$20,$00,$66,$3F,$FF,$7F,$00
-        .byte $38,$39,$12,$13,$20,$21,$3F,$00
+        .byte $12,$13,$20,$21,$3F,$00
         .byte "dec_zp",0
-        .word dec_zp__reset,dec_zp__done
+        .word $6F2B,$6F4A
         .byte $38,$00,$5A,$38,$7F,$7F,$38,$FF,$FF,$39,$FC,$75
         .byte $39,$FD,$77,$39,$FE,$F5,$39,$FF,$75,$00
-        .byte $38,$39,$00
+        .byte $00
         .byte "dec_zp_x",0
-        .word dec_zp_x__reset,dec_zp_x__done
+        .word $6963,$6994
         .byte $38,$10,$FF,$38,$30,$5A,$38,$40,$7F,$39,$10,$99
         .byte $39,$80,$66,$39,$FC,$75,$39,$FD,$77,$39,$FE,$F5
         .byte $39,$FF,$75,$00
-        .byte $38,$39,$00
+        .byte $00
         .byte "dex",0
-        .word dex__reset,dex__done
+        .word $5AD5,$5AFD
         .byte $39,$FC,$75,$39,$FD,$77,$39,$FE,$F5,$39,$FF,$75
         .byte $03,$00,$5A,$03,$01,$FF,$03,$03,$7F,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "dey",0
-        .word dey__reset,dey__done
+        .word $6C52,$6C7A
         .byte $39,$FC,$75,$39,$FD,$77,$39,$FE,$F5,$39,$FF,$75
         .byte $03,$00,$5A,$03,$01,$FF,$03,$03,$7F,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "eor_abs",0
-        .word eor_abs__reset,eor_abs__done
+        .word $5419,$5461
         .byte $38,$00,$99,$39,$00,$FF,$39,$FC,$75,$39,$FD,$77
         .byte $39,$FE,$F5,$39,$FF,$75,$02,$00,$C3,$03,$00,$5A
         .byte $03,$01,$A5,$03,$03,$7F,$12,$34,$A5,$3F,$FF,$AA
         .byte $00
-        .byte $38,$39,$02,$03,$12,$3F,$00
+        .byte $02,$03,$12,$3F,$00
         .byte "eor_abs_x",0
-        .word eor_abs_x__reset,eor_abs_x__done
+        .word $5709,$576E
         .byte $38,$10,$33,$39,$FB,$75,$39,$FC,$75,$39,$FD,$77
         .byte $39,$FE,$F5,$39,$FF,$75,$03,$00,$5A,$03,$01,$A5
         .byte $03,$03,$7F,$03,$04,$3C,$12,$10,$99,$12,$35,$A5
         .byte $13,$10,$AA,$20,$00,$66,$21,$00,$C3,$3F,$FF,$FF
         .byte $00
-        .byte $38,$39,$03,$12,$13,$20,$21,$3F,$00
+        .byte $03,$12,$13,$20,$21,$3F,$00
         .byte "eor_abs_y",0
-        .word eor_abs_y__reset,eor_abs_y__done
+        .word $5771,$57D6
         .byte $38,$10,$33,$39,$FB,$75,$39,$FC,$75,$39,$FD,$77
         .byte $39,$FE,$F5,$39,$FF,$75,$03,$00,$5A,$03,$01,$A5
         .byte $03,$03,$7F,$03,$04,$3C,$12,$10,$99,$12,$35,$A5
         .byte $13,$10,$AA,$20,$00,$66,$21,$00,$C3,$3F,$FF,$FF
         .byte $00
-        .byte $38,$39,$03,$12,$13,$20,$21,$3F,$00
+        .byte $03,$12,$13,$20,$21,$3F,$00
         .byte "eor_imm",0
-        .word eor_imm__reset,eor_imm__done
+        .word $6614,$664D
         .byte $39,$FB,$77,$39,$FC,$75,$39,$FD,$77,$39,$FE,$F5
         .byte $39,$FF,$75,$03,$00,$5A,$03,$01,$A5,$03,$03,$7F
         .byte $00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "eor_ind_x",0
-        .word eor_ind_x__reset,eor_ind_x__done
+        .word $447A,$44FB
         .byte $38,$00,$30,$38,$10,$45,$38,$11,$23,$38,$24,$34
         .byte $38,$25,$12,$38,$80,$FF,$38,$81,$3F,$38,$FF,$40
         .byte $39,$00,$10,$39,$10,$56,$39,$11,$34,$39,$FC,$75
@@ -5100,9 +1054,9 @@ table:
         .byte $03,$01,$A5,$03,$03,$7F,$10,$40,$66,$12,$34,$A5
         .byte $23,$45,$AA,$30,$40,$C3,$34,$56,$99,$3F,$FF,$FF
         .byte $00
-        .byte $38,$39,$03,$10,$12,$23,$30,$34,$3F,$00
+        .byte $03,$10,$12,$23,$30,$34,$3F,$00
         .byte "eor_ind_y",0
-        .word eor_ind_y__reset,eor_ind_y__done
+        .word $4159,$41EB
         .byte $38,$00,$20,$38,$10,$33,$38,$20,$30,$38,$21,$12
         .byte $38,$22,$F0,$38,$23,$12,$38,$80,$FF,$38,$81,$3F
         .byte $38,$82,$F0,$38,$83,$FF,$38,$FF,$01,$39,$00,$30
@@ -5111,118 +1065,118 @@ table:
         .byte $03,$04,$3C,$12,$10,$99,$12,$34,$A5,$13,$10,$AA
         .byte $20,$00,$66,$21,$00,$C3,$31,$00,$77,$3F,$FF,$FF
         .byte $00
-        .byte $38,$39,$03,$12,$13,$20,$21,$31,$3F,$00
+        .byte $03,$12,$13,$20,$21,$31,$3F,$00
         .byte "eor_zp",0
-        .word eor_zp__reset,eor_zp__done
+        .word $64DE,$651A
         .byte $38,$00,$A5,$38,$7F,$FF,$38,$80,$C3,$38,$FF,$AA
         .byte $39,$FC,$75,$39,$FD,$77,$39,$FE,$F5,$39,$FF,$75
         .byte $03,$00,$5A,$03,$01,$A5,$03,$03,$7F,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "eor_zp_x",0
-        .word eor_zp_x__reset,eor_zp_x__done
+        .word $4619,$4667
         .byte $38,$10,$AA,$38,$30,$A5,$38,$40,$FF,$38,$80,$C3
         .byte $39,$10,$99,$39,$80,$66,$39,$FC,$75,$39,$FD,$77
         .byte $39,$FE,$F5,$39,$FF,$75,$03,$00,$5A,$03,$01,$A5
         .byte $03,$03,$7F,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "inc_abs",0
-        .word inc_abs__reset,inc_abs__done
+        .word $6B2E,$6B5D
         .byte $38,$00,$99,$39,$00,$7F,$39,$FC,$75,$39,$FD,$77
         .byte $39,$FE,$F5,$39,$FF,$75,$12,$34,$5A,$3F,$FF,$80
         .byte $00
-        .byte $38,$39,$02,$12,$3F,$00
+        .byte $02,$12,$3F,$00
         .byte "inc_abs_x",0
-        .word inc_abs_x__reset,inc_abs_x__done
+        .word $606A,$60B1
         .byte $38,$10,$3C,$39,$FB,$75,$39,$FC,$75,$39,$FD,$77
         .byte $39,$FE,$F5,$39,$FF,$75,$12,$10,$99,$12,$35,$5A
         .byte $13,$10,$80,$20,$00,$66,$3F,$FF,$7F,$00
-        .byte $38,$39,$12,$13,$20,$21,$3F,$00
+        .byte $12,$13,$20,$21,$3F,$00
         .byte "inc_zp",0
-        .word inc_zp__reset,inc_zp__done
+        .word $6EDF,$6F02
         .byte $38,$00,$5A,$38,$7F,$7F,$38,$FF,$80,$39,$FC,$75
         .byte $39,$FD,$77,$39,$FE,$F5,$39,$FF,$75,$00
-        .byte $38,$39,$00
+        .byte $00
         .byte "inc_zp_x",0
-        .word inc_zp_x__reset,inc_zp_x__done
+        .word $67AB,$67E0
         .byte $38,$10,$80,$38,$30,$5A,$38,$40,$7F,$39,$10,$99
         .byte $39,$80,$66,$39,$FC,$75,$39,$FD,$77,$39,$FE,$F5
         .byte $39,$FF,$75,$00
-        .byte $38,$39,$00
+        .byte $00
         .byte "inx",0
-        .word inx__reset,inx__done
+        .word $6C7D,$6CA5
         .byte $39,$FC,$75,$39,$FD,$77,$39,$FE,$F5,$39,$FF,$75
         .byte $03,$00,$5A,$03,$01,$80,$03,$03,$7F,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "iny",0
-        .word iny__reset,iny__done
+        .word $6CA8,$6CD0
         .byte $39,$FC,$75,$39,$FD,$77,$39,$FE,$F5,$39,$FF,$75
         .byte $03,$00,$5A,$03,$01,$80,$03,$03,$7F,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "jmp_abs",0
-        .word jmp_abs__reset,jmp_abs__done
+        .word $6B60,$6B8F
         .byte $39,$FD,$75,$39,$FE,$75,$39,$FF,$75,$03,$00,$01
         .byte $03,$01,$02,$03,$02,$03,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "jmp_ind",0
-        .word jmp_ind__reset,jmp_ind__done
+        .word $651D,$6559
         .byte $39,$FE,$75,$39,$FF,$F5,$03,$00,$01,$03,$01,$02
-        .byte $04,$00,$C5,$04,$10,$DE,$04,$11,$CA,$04,$FF,$40
+        .byte $04,$00,$C5,$04,$10,$48,$04,$11,$65,$04,$FF,$40
         .byte $05,$00,$C6,$00
-        .byte $38,$39,$03,$04,$05,$00
+        .byte $03,$04,$05,$00
         .byte "jsr",0
-        .word jsr__reset,jsr__done
-        .byte $39,$00,$99,$39,$F8,$F5,$39,$FA,$98,$39,$FB,$F5
-        .byte $39,$FC,$86,$39,$FD,$99,$39,$FE,$77,$39,$FF,$80
+        .word $556F,$558D
+        .byte $39,$00,$55,$39,$F8,$F5,$39,$FA,$56,$39,$FB,$F5
+        .byte $39,$FC,$86,$39,$FD,$55,$39,$FE,$77,$39,$FF,$80
         .byte $03,$00,$01,$03,$01,$02,$03,$02,$03,$03,$10,$FE
         .byte $03,$11,$FB,$03,$12,$F8,$03,$20,$77,$03,$21,$F5
         .byte $03,$22,$F5,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "jsr_rts",0
-        .word jsr_rts__reset,jsr_rts__done
-        .byte $39,$00,$94,$39,$FA,$22,$39,$FB,$9F,$39,$FC,$14
-        .byte $39,$FD,$9F,$39,$FF,$9C,$03,$00,$01,$03,$01,$FF
+        .word $4100,$4156
+        .byte $39,$00,$41,$39,$FA,$22,$39,$FB,$5D,$39,$FC,$14
+        .byte $39,$FD,$5D,$39,$FF,$5A,$03,$00,$01,$03,$01,$FF
         .byte $03,$02,$12,$03,$03,$34,$03,$04,$56,$03,$05,$FF
         .byte $03,$06,$02,$03,$07,$02,$03,$09,$01,$03,$0A,$06
         .byte $03,$0B,$07,$03,$0C,$75,$03,$0D,$75,$03,$10,$01
         .byte $03,$11,$01,$03,$12,$02,$03,$13,$03,$03,$14,$04
         .byte $03,$15,$05,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "lda_abs",0
-        .word lda_abs__reset,lda_abs__done
+        .word $50C2,$50FD
         .byte $38,$00,$99,$39,$00,$7F,$39,$FC,$75,$39,$FD,$77
         .byte $39,$FE,$F5,$39,$FF,$75,$03,$00,$5A,$03,$01,$A5
         .byte $03,$03,$7F,$12,$34,$5A,$3F,$FF,$A5,$00
-        .byte $38,$39,$03,$12,$3F,$00
+        .byte $03,$12,$3F,$00
         .byte "lda_abs_x",0
-        .word lda_abs_x__reset,lda_abs_x__done
+        .word $58A7,$58FD
         .byte $38,$10,$3C,$39,$FB,$75,$39,$FC,$75,$39,$FD,$77
         .byte $39,$FE,$F5,$39,$FF,$75,$03,$00,$5A,$03,$01,$A5
         .byte $03,$03,$7F,$03,$04,$3C,$12,$10,$99,$12,$35,$5A
         .byte $13,$10,$A5,$20,$00,$66,$3F,$FF,$7F,$00
-        .byte $38,$39,$03,$12,$13,$20,$3F,$00
+        .byte $03,$12,$13,$20,$3F,$00
         .byte "lda_abs_y",0
-        .word lda_abs_y__reset,lda_abs_y__done
+        .word $5E4F,$5EA5
         .byte $38,$10,$3C,$39,$FB,$75,$39,$FC,$75,$39,$FD,$77
         .byte $39,$FE,$F5,$39,$FF,$75,$03,$00,$5A,$03,$01,$A5
         .byte $03,$03,$7F,$03,$04,$3C,$12,$10,$99,$12,$35,$5A
         .byte $13,$10,$A5,$20,$00,$66,$3F,$FF,$7F,$00
-        .byte $38,$39,$03,$12,$13,$20,$3F,$00
+        .byte $03,$12,$13,$20,$3F,$00
         .byte "lda_imm",0
-        .word lda_imm__reset,lda_imm__done
+        .word $6DCF,$6DF3
         .byte $39,$FC,$75,$39,$FD,$77,$39,$FE,$F5,$39,$FF,$75
         .byte $03,$00,$5A,$03,$01,$A5,$03,$03,$7F,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "lda_ind_x",0
-        .word lda_ind_x__reset,lda_ind_x__done
+        .word $4B07,$4B7B
         .byte $38,$00,$30,$38,$10,$45,$38,$11,$23,$38,$24,$34
         .byte $38,$25,$12,$38,$80,$FF,$38,$81,$3F,$38,$FF,$40
         .byte $39,$00,$10,$39,$10,$56,$39,$11,$34,$39,$FC,$75
         .byte $39,$FD,$77,$39,$FE,$F5,$39,$FF,$75,$03,$00,$5A
         .byte $03,$01,$A5,$03,$03,$7F,$10,$40,$66,$12,$34,$5A
         .byte $23,$45,$A5,$34,$56,$99,$3F,$FF,$7F,$00
-        .byte $38,$39,$03,$10,$12,$23,$34,$3F,$00
+        .byte $03,$10,$12,$23,$34,$3F,$00
         .byte "lda_ind_y",0
-        .word lda_ind_y__reset,lda_ind_y__done
+        .word $427A,$42FD
         .byte $38,$00,$20,$38,$10,$3C,$38,$20,$30,$38,$21,$12
         .byte $38,$22,$F0,$38,$23,$12,$38,$80,$FF,$38,$81,$3F
         .byte $38,$82,$F0,$38,$83,$FF,$38,$FF,$01,$39,$00,$30
@@ -5230,153 +1184,153 @@ table:
         .byte $39,$FF,$75,$03,$00,$5A,$03,$01,$A5,$03,$03,$7F
         .byte $03,$04,$3C,$12,$10,$99,$12,$34,$5A,$13,$10,$A5
         .byte $20,$00,$66,$31,$00,$77,$3F,$FF,$7F,$00
-        .byte $38,$39,$03,$12,$13,$20,$31,$3F,$00
+        .byte $03,$12,$13,$20,$31,$3F,$00
         .byte "lda_zp",0
-        .word lda_zp__reset,lda_zp__done
+        .word $6997,$69C7
         .byte $38,$00,$5A,$38,$7F,$7F,$38,$FF,$A5,$39,$FC,$75
         .byte $39,$FD,$77,$39,$FE,$F5,$39,$FF,$75,$03,$00,$5A
         .byte $03,$01,$A5,$03,$03,$7F,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "lda_zp_x",0
-        .word lda_zp_x__reset,lda_zp_x__done
+        .word $638E,$63D0
         .byte $38,$10,$A5,$38,$30,$5A,$38,$40,$7F,$39,$10,$99
         .byte $39,$80,$66,$39,$FC,$75,$39,$FD,$77,$39,$FE,$F5
         .byte $39,$FF,$75,$03,$00,$5A,$03,$01,$A5,$03,$03,$7F
         .byte $00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "ldx_abs",0
-        .word ldx_abs__reset,ldx_abs__done
+        .word $655C,$6597
         .byte $38,$00,$99,$39,$00,$7F,$39,$FC,$75,$39,$FD,$77
         .byte $39,$FE,$F5,$39,$FF,$75,$03,$00,$5A,$03,$01,$A5
         .byte $03,$03,$7F,$12,$34,$5A,$3F,$FF,$A5,$00
-        .byte $38,$39,$03,$12,$3F,$00
+        .byte $03,$12,$3F,$00
         .byte "ldx_abs_y",0
-        .word ldx_abs_y__reset,ldx_abs_y__done
+        .word $5F08,$5F5E
         .byte $38,$10,$3C,$39,$FB,$75,$39,$FC,$75,$39,$FD,$77
         .byte $39,$FE,$F5,$39,$FF,$75,$03,$00,$5A,$03,$01,$A5
         .byte $03,$03,$7F,$03,$04,$3C,$12,$10,$99,$12,$35,$5A
         .byte $13,$10,$A5,$20,$00,$66,$3F,$FF,$7F,$00
-        .byte $38,$39,$03,$12,$13,$20,$3F,$00
+        .byte $03,$12,$13,$20,$3F,$00
         .byte "ldx_imm",0
-        .word ldx_imm__reset,ldx_imm__done
+        .word $6DF6,$6E1A
         .byte $39,$FC,$75,$39,$FD,$77,$39,$FE,$F5,$39,$FF,$75
         .byte $03,$00,$5A,$03,$01,$A5,$03,$03,$7F,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "ldx_zp",0
-        .word ldx_zp__reset,ldx_zp__done
+        .word $69CA,$69FA
         .byte $38,$00,$5A,$38,$7F,$7F,$38,$FF,$A5,$39,$FC,$75
         .byte $39,$FD,$77,$39,$FE,$F5,$39,$FF,$75,$03,$00,$5A
         .byte $03,$01,$A5,$03,$03,$7F,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "ldx_zp_y",0
-        .word ldx_zp_y__reset,ldx_zp_y__done
+        .word $63D3,$6415
         .byte $38,$10,$A5,$38,$30,$5A,$38,$40,$7F,$39,$10,$99
         .byte $39,$80,$66,$39,$FC,$75,$39,$FD,$77,$39,$FE,$F5
         .byte $39,$FF,$75,$03,$00,$5A,$03,$01,$A5,$03,$03,$7F
         .byte $00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "ldy_abs",0
-        .word ldy_abs__reset,ldy_abs__done
+        .word $659A,$65D5
         .byte $38,$00,$99,$39,$00,$7F,$39,$FC,$75,$39,$FD,$77
         .byte $39,$FE,$F5,$39,$FF,$75,$03,$00,$5A,$03,$01,$A5
         .byte $03,$03,$7F,$12,$34,$5A,$3F,$FF,$A5,$00
-        .byte $38,$39,$03,$12,$3F,$00
+        .byte $03,$12,$3F,$00
         .byte "ldy_abs_x",0
-        .word ldy_abs_x__reset,ldy_abs_x__done
+        .word $5F61,$5FB7
         .byte $38,$10,$3C,$39,$FB,$75,$39,$FC,$75,$39,$FD,$77
         .byte $39,$FE,$F5,$39,$FF,$75,$03,$00,$5A,$03,$01,$A5
         .byte $03,$03,$7F,$03,$04,$3C,$12,$10,$99,$12,$35,$5A
         .byte $13,$10,$A5,$20,$00,$66,$3F,$FF,$7F,$00
-        .byte $38,$39,$03,$12,$13,$20,$3F,$00
+        .byte $03,$12,$13,$20,$3F,$00
         .byte "ldy_imm",0
-        .word ldy_imm__reset,ldy_imm__done
+        .word $6E1D,$6E41
         .byte $39,$FC,$75,$39,$FD,$77,$39,$FE,$F5,$39,$FF,$75
         .byte $03,$00,$5A,$03,$01,$A5,$03,$03,$7F,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "ldy_zp",0
-        .word ldy_zp__reset,ldy_zp__done
+        .word $69FD,$6A2D
         .byte $38,$00,$5A,$38,$7F,$7F,$38,$FF,$A5,$39,$FC,$75
         .byte $39,$FD,$77,$39,$FE,$F5,$39,$FF,$75,$03,$00,$5A
         .byte $03,$01,$A5,$03,$03,$7F,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "ldy_zp_x",0
-        .word ldy_zp_x__reset,ldy_zp_x__done
+        .word $6418,$645A
         .byte $38,$10,$A5,$38,$30,$5A,$38,$40,$7F,$39,$10,$99
         .byte $39,$80,$66,$39,$FC,$75,$39,$FD,$77,$39,$FE,$F5
         .byte $39,$FF,$75,$03,$00,$5A,$03,$01,$A5,$03,$03,$7F
         .byte $00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "lsr_abs",0
-        .word lsr_abs__reset,lsr_abs__done
+        .word $6B92,$6BC1
         .byte $38,$00,$99,$39,$00,$7F,$39,$FC,$74,$39,$FD,$77
         .byte $39,$FE,$75,$39,$FF,$74,$12,$34,$5A,$3F,$FF,$7F
         .byte $00
-        .byte $38,$39,$02,$12,$3F,$00
+        .byte $02,$12,$3F,$00
         .byte "lsr_abs_x",0
-        .word lsr_abs_x__reset,lsr_abs_x__done
+        .word $60B4,$60FB
         .byte $38,$10,$3C,$39,$FB,$74,$39,$FC,$74,$39,$FD,$77
         .byte $39,$FE,$75,$39,$FF,$74,$12,$10,$99,$12,$35,$5A
         .byte $13,$10,$7F,$20,$00,$66,$3F,$FF,$7F,$00
-        .byte $38,$39,$12,$13,$20,$21,$3F,$00
+        .byte $12,$13,$20,$21,$3F,$00
         .byte "lsr_acc",0
-        .word lsr_acc__reset,lsr_acc__done
+        .word $6CD3,$6CFB
         .byte $39,$FC,$74,$39,$FD,$75,$39,$FE,$77,$39,$FF,$74
         .byte $03,$00,$5A,$03,$02,$40,$03,$03,$7F,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "lsr_zp",0
-        .word lsr_zp__reset,lsr_zp__done
+        .word $6F05,$6F28
         .byte $38,$00,$5A,$38,$7F,$7F,$38,$FF,$7F,$39,$FC,$74
         .byte $39,$FD,$77,$39,$FE,$75,$39,$FF,$74,$00
-        .byte $38,$39,$00
+        .byte $00
         .byte "lsr_zp_x",0
-        .word lsr_zp_x__reset,lsr_zp_x__done
+        .word $67E3,$6818
         .byte $38,$10,$7F,$38,$30,$5A,$38,$40,$7F,$39,$10,$99
         .byte $39,$80,$66,$39,$FC,$74,$39,$FD,$77,$39,$FE,$75
         .byte $39,$FF,$74,$00
-        .byte $38,$39,$00
+        .byte $00
         .byte "nop",0
-        .word nop__reset,nop__done
+        .word $6BF5,$6C22
         .byte $39,$FE,$30,$39,$FF,$FF,$03,$00,$5A,$03,$01,$A5
         .byte $03,$02,$7F,$03,$03,$3C,$03,$04,$C3,$03,$05,$81
         .byte $00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "ora_abs",0
-        .word ora_abs__reset,ora_abs__done
+        .word $6303,$6346
         .byte $38,$00,$99,$39,$00,$0F,$39,$FC,$75,$39,$FD,$77
         .byte $39,$FE,$F5,$39,$FF,$75,$03,$00,$5A,$03,$01,$A5
         .byte $03,$03,$7F,$12,$34,$0A,$3F,$FF,$25,$00
-        .byte $38,$39,$03,$12,$3F,$00
+        .byte $03,$12,$3F,$00
         .byte "ora_abs_x",0
-        .word ora_abs_x__reset,ora_abs_x__done
+        .word $599A,$59FA
         .byte $38,$10,$0C,$39,$FB,$75,$39,$FC,$75,$39,$FD,$77
         .byte $39,$FE,$F5,$39,$FF,$75,$03,$00,$5A,$03,$01,$A5
         .byte $03,$03,$7F,$03,$04,$3C,$12,$10,$99,$12,$35,$0A
         .byte $13,$10,$25,$20,$00,$66,$3F,$FF,$0F,$00
-        .byte $38,$39,$03,$12,$13,$20,$3F,$00
+        .byte $03,$12,$13,$20,$3F,$00
         .byte "ora_abs_y",0
-        .word ora_abs_y__reset,ora_abs_y__done
+        .word $5C3B,$5C9B
         .byte $38,$10,$0C,$39,$FB,$75,$39,$FC,$75,$39,$FD,$77
         .byte $39,$FE,$F5,$39,$FF,$75,$03,$00,$5A,$03,$01,$A5
         .byte $03,$03,$7F,$03,$04,$3C,$12,$10,$99,$12,$35,$0A
         .byte $13,$10,$25,$20,$00,$66,$3F,$FF,$0F,$00
-        .byte $38,$39,$03,$12,$13,$20,$3F,$00
+        .byte $03,$12,$13,$20,$3F,$00
         .byte "ora_imm",0
-        .word ora_imm__reset,ora_imm__done
+        .word $681B,$684F
         .byte $39,$FB,$F5,$39,$FC,$75,$39,$FD,$77,$39,$FE,$F5
         .byte $39,$FF,$75,$03,$00,$5A,$03,$01,$A5,$03,$03,$7F
         .byte $03,$04,$FF,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "ora_ind_x",0
-        .word ora_ind_x__reset,ora_ind_x__done
+        .word $4707,$4783
         .byte $38,$00,$30,$38,$10,$45,$38,$11,$23,$38,$24,$34
         .byte $38,$25,$12,$38,$80,$FF,$38,$81,$3F,$38,$FF,$40
         .byte $39,$00,$10,$39,$10,$56,$39,$11,$34,$39,$FC,$75
         .byte $39,$FD,$77,$39,$FE,$F5,$39,$FF,$75,$03,$00,$5A
         .byte $03,$01,$A5,$03,$03,$7F,$10,$40,$66,$12,$34,$0A
         .byte $23,$45,$25,$34,$56,$99,$3F,$FF,$0F,$00
-        .byte $38,$39,$03,$10,$12,$23,$34,$3F,$00
+        .byte $03,$10,$12,$23,$34,$3F,$00
         .byte "ora_ind_y",0
-        .word ora_ind_y__reset,ora_ind_y__done
+        .word $5032,$50BF
         .byte $38,$00,$20,$38,$10,$0C,$38,$20,$30,$38,$21,$12
         .byte $38,$22,$F0,$38,$23,$12,$38,$80,$FF,$38,$81,$3F
         .byte $38,$82,$F0,$38,$83,$FF,$38,$FF,$01,$39,$00,$30
@@ -5384,151 +1338,151 @@ table:
         .byte $39,$FF,$75,$03,$00,$5A,$03,$01,$A5,$03,$03,$7F
         .byte $03,$04,$3C,$12,$10,$99,$12,$34,$0A,$13,$10,$25
         .byte $20,$00,$66,$31,$00,$77,$3F,$FF,$0F,$00
-        .byte $38,$39,$03,$12,$13,$20,$31,$3F,$00
+        .byte $03,$12,$13,$20,$31,$3F,$00
         .byte "ora_zp",0
-        .word ora_zp__reset,ora_zp__done
+        .word $6650,$6688
         .byte $38,$00,$0A,$38,$7F,$0F,$38,$FF,$25,$39,$FC,$75
         .byte $39,$FD,$77,$39,$FE,$F5,$39,$FF,$75,$03,$00,$5A
         .byte $03,$01,$A5,$03,$03,$7F,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "ora_zp_x",0
-        .word ora_zp_x__reset,ora_zp_x__done
+        .word $4A19,$4A63
         .byte $38,$10,$25,$38,$30,$0A,$38,$40,$0F,$39,$10,$99
         .byte $39,$80,$66,$39,$FC,$75,$39,$FD,$77,$39,$FE,$F5
         .byte $39,$FF,$75,$03,$00,$5A,$03,$01,$A5,$03,$03,$7F
         .byte $00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "pha",0
-        .word pha__reset,pha__done
+        .word $6BC4,$6BF2
         .byte $39,$00,$3C,$39,$01,$C3,$39,$7D,$75,$39,$7F,$A5
         .byte $39,$80,$5A,$39,$FE,$F5,$39,$FF,$81,$03,$00,$7D
         .byte $03,$01,$FE,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "php",0
-        .word php__reset,php__done
+        .word $6FB3,$6FD0
         .byte $39,$FA,$71,$39,$FB,$71,$39,$FC,$3C,$39,$FD,$F3
         .byte $39,$FE,$FF,$39,$FF,$30,$00
-        .byte $38,$39,$00
+        .byte $00
         .byte "pla",0
-        .word pla__reset,pla__done
+        .word $4419,$446B
         .byte $39,$00,$75,$39,$81,$75,$39,$91,$F5,$39,$A1,$77
         .byte $39,$B1,$75,$39,$FF,$45,$03,$00,$5A,$03,$01,$A5
         .byte $03,$03,$7F,$03,$04,$3C,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "plp",0
-        .word plp__reset,plp__done
+        .word $6DA6,$6DCC
         .byte $39,$FB,$FF,$39,$FC,$3C,$39,$FD,$F3,$39,$FE,$30
         .byte $39,$FF,$FF,$00
-        .byte $38,$39,$00
+        .byte $00
         .byte "rol_abs",0
-        .word rol_abs__reset,rol_abs__done
+        .word $4EBD,$4EFC
         .byte $38,$00,$99,$39,$00,$7F,$39,$FC,$34,$39,$FD,$37
         .byte $39,$FE,$B4,$39,$FF,$34,$12,$34,$5A,$3F,$FF,$A5
         .byte $00
-        .byte $38,$39,$02,$12,$3F,$00
+        .byte $02,$12,$3F,$00
         .byte "rol_abs_x",0
-        .word rol_abs_x__reset,rol_abs_x__done
+        .word $5D39,$5D94
         .byte $38,$10,$3C,$39,$FB,$35,$39,$FC,$34,$39,$FD,$37
         .byte $39,$FE,$B4,$39,$FF,$34,$12,$10,$99,$12,$35,$5A
         .byte $13,$10,$A5,$20,$00,$66,$3F,$FF,$7F,$00
-        .byte $38,$39,$12,$13,$20,$21,$3F,$00
+        .byte $12,$13,$20,$21,$3F,$00
         .byte "rol_acc",0
-        .word rol_acc__reset,rol_acc__done
+        .word $4799,$47E7
         .byte $39,$FA,$B5,$39,$FB,$B4,$39,$FC,$37,$39,$FD,$35
         .byte $39,$FE,$34,$39,$FF,$34,$03,$00,$5A,$03,$01,$01
         .byte $03,$02,$01,$03,$04,$81,$03,$05,$FF,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "rol_zp",0
-        .word rol_zp__reset,rol_zp__done
+        .word $68F7,$692A
         .byte $38,$00,$5A,$38,$7F,$7F,$38,$FF,$A5,$39,$FC,$34
         .byte $39,$FD,$37,$39,$FE,$B4,$39,$FF,$34,$00
-        .byte $38,$39,$00
+        .byte $00
         .byte "rol_zp_x",0
-        .word rol_zp_x__reset,rol_zp_x__done
+        .word $615A,$619F
         .byte $38,$10,$A5,$38,$30,$5A,$38,$40,$7F,$39,$10,$99
         .byte $39,$80,$66,$39,$FC,$34,$39,$FD,$37,$39,$FE,$B4
         .byte $39,$FF,$34,$00
-        .byte $38,$39,$00
+        .byte $00
         .byte "ror_abs",0
-        .word ror_abs__reset,ror_abs__done
+        .word $645D,$649C
         .byte $38,$00,$99,$39,$00,$7F,$39,$FC,$34,$39,$FD,$37
         .byte $39,$FE,$B4,$39,$FF,$34,$12,$34,$5A,$3F,$FF,$A5
         .byte $00
-        .byte $38,$39,$02,$12,$3F,$00
+        .byte $02,$12,$3F,$00
         .byte "ror_abs_x",0
-        .word ror_abs_x__reset,ror_abs_x__done
+        .word $5D97,$5DF2
         .byte $38,$10,$BC,$39,$FB,$B4,$39,$FC,$34,$39,$FD,$37
         .byte $39,$FE,$B4,$39,$FF,$34,$12,$10,$99,$12,$35,$5A
         .byte $13,$10,$A5,$20,$00,$66,$3F,$FF,$7F,$00
-        .byte $38,$39,$12,$13,$20,$21,$3F,$00
+        .byte $12,$13,$20,$21,$3F,$00
         .byte "ror_acc",0
-        .word ror_acc__reset,ror_acc__done
+        .word $4819,$4867
         .byte $39,$FA,$B4,$39,$FB,$35,$39,$FC,$37,$39,$FD,$B5
         .byte $39,$FE,$B4,$39,$FF,$34,$03,$00,$5A,$03,$01,$80
         .byte $03,$02,$80,$03,$04,$7F,$03,$05,$FF,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "ror_zp",0
-        .word ror_zp__reset,ror_zp__done
+        .word $692D,$6960
         .byte $38,$00,$5A,$38,$7F,$7F,$38,$FF,$A5,$39,$FC,$34
         .byte $39,$FD,$37,$39,$FE,$B4,$39,$FF,$34,$00
-        .byte $38,$39,$00
+        .byte $00
         .byte "ror_zp_x",0
-        .word ror_zp_x__reset,ror_zp_x__done
+        .word $61A2,$61E7
         .byte $38,$10,$A5,$38,$30,$5A,$38,$40,$7F,$39,$10,$99
         .byte $39,$80,$66,$39,$FC,$34,$39,$FD,$37,$39,$FE,$B4
         .byte $39,$FF,$34,$00
-        .byte $38,$39,$00
+        .byte $00
         .byte "rti",0
-        .word rti__reset,rti__done
+        .word $4000,$4066
         .byte $39,$00,$F3,$39,$FE,$C3,$39,$FF,$5C,$03,$00,$01
         .byte $03,$01,$02,$03,$02,$03,$03,$10,$FF,$03,$11,$30
         .byte $03,$12,$F3,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "rts",0
-        .word rts__reset,rts__done
+        .word $6111,$6157
         .byte $39,$00,$77,$39,$FD,$FF,$39,$FE,$F5,$39,$FF,$FF
         .byte $03,$00,$01,$03,$01,$02,$03,$02,$03,$03,$10,$FF
         .byte $03,$11,$FE,$03,$20,$F5,$03,$21,$F5,$03,$22,$77
         .byte $00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "sbc_abs",0
-        .word sbc_abs__reset,sbc_abs__done
+        .word $4999,$49E7
         .byte $38,$00,$99,$39,$FC,$75,$39,$FD,$37,$39,$FE,$F4
         .byte $39,$FF,$35,$02,$00,$33,$03,$00,$5A,$03,$01,$A5
         .byte $03,$03,$7F,$3F,$FF,$80,$00
-        .byte $38,$39,$02,$03,$3F,$00
+        .byte $02,$03,$3F,$00
         .byte "sbc_abs_x",0
-        .word sbc_abs_x__reset,sbc_abs_x__done
+        .word $4C7A,$4CE9
         .byte $38,$10,$14,$39,$FB,$35,$39,$FC,$75,$39,$FD,$37
         .byte $39,$FE,$F4,$39,$FF,$35,$03,$00,$5A,$03,$01,$A5
         .byte $03,$03,$7F,$03,$04,$3C,$12,$10,$99,$13,$10,$80
         .byte $20,$00,$66,$21,$00,$33,$00
-        .byte $38,$39,$03,$12,$13,$20,$21,$00
+        .byte $03,$12,$13,$20,$21,$00
         .byte "sbc_abs_y",0
-        .word sbc_abs_y__reset,sbc_abs_y__done
+        .word $4D07,$4D76
         .byte $38,$10,$14,$39,$FB,$35,$39,$FC,$75,$39,$FD,$37
         .byte $39,$FE,$F4,$39,$FF,$35,$03,$00,$5A,$03,$01,$A5
         .byte $03,$03,$7F,$03,$04,$3C,$12,$10,$99,$13,$10,$80
         .byte $20,$00,$66,$21,$00,$33,$00
-        .byte $38,$39,$03,$12,$13,$20,$21,$00
+        .byte $03,$12,$13,$20,$21,$00
         .byte "sbc_imm",0
-        .word sbc_imm__reset,sbc_imm__done
+        .word $41FB,$426C
         .byte $39,$F8,$37,$39,$F9,$37,$39,$FA,$B4,$39,$FB,$35
         .byte $39,$FC,$F4,$39,$FD,$75,$39,$FE,$B4,$39,$FF,$35
         .byte $03,$00,$02,$03,$01,$FF,$03,$02,$7F,$03,$03,$80
         .byte $03,$04,$01,$03,$05,$FF,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "sbc_ind_x",0
-        .word sbc_ind_x__reset,sbc_ind_x__done
+        .word $5619,$56A0
         .byte $38,$00,$30,$38,$10,$45,$38,$11,$23,$38,$24,$34
         .byte $38,$25,$12,$38,$80,$FF,$38,$81,$3F,$38,$FF,$40
         .byte $39,$00,$10,$39,$10,$56,$39,$11,$34,$39,$FC,$75
         .byte $39,$FD,$37,$39,$FE,$F4,$39,$FF,$35,$03,$00,$5A
         .byte $03,$01,$A5,$03,$03,$7F,$10,$40,$66,$23,$45,$80
         .byte $30,$40,$33,$34,$56,$99,$00
-        .byte $38,$39,$03,$10,$23,$30,$34,$00
+        .byte $03,$10,$23,$30,$34,$00
         .byte "sbc_ind_y",0
-        .word sbc_ind_y__reset,sbc_ind_y__done
+        .word $4F03,$4F9F
         .byte $38,$00,$20,$38,$10,$14,$38,$20,$30,$38,$21,$12
         .byte $38,$22,$F0,$38,$23,$12,$38,$80,$FF,$38,$81,$3F
         .byte $38,$82,$F0,$38,$83,$FF,$38,$FF,$01,$39,$00,$30
@@ -5536,3121 +1490,768 @@ table:
         .byte $39,$FF,$35,$03,$00,$5A,$03,$01,$A5,$03,$03,$7F
         .byte $03,$04,$3C,$12,$10,$99,$13,$10,$80,$20,$00,$66
         .byte $21,$00,$33,$31,$00,$77,$00
-        .byte $38,$39,$03,$12,$13,$20,$21,$31,$00
+        .byte $03,$12,$13,$20,$21,$31,$00
         .byte "sbc_zp",0
-        .word sbc_zp__reset,sbc_zp__done
+        .word $61EA,$622E
         .byte $38,$80,$33,$38,$FF,$80,$39,$FC,$75,$39,$FD,$37
         .byte $39,$FE,$F4,$39,$FF,$35,$03,$00,$5A,$03,$01,$A5
         .byte $03,$03,$7F,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "sbc_zp_x",0
-        .word sbc_zp_x__reset,sbc_zp_x__done
+        .word $6011,$6067
         .byte $38,$10,$80,$38,$80,$33,$39,$10,$99,$39,$80,$66
         .byte $39,$FC,$75,$39,$FD,$37,$39,$FE,$F4,$39,$FF,$35
         .byte $03,$00,$5A,$03,$01,$A5,$03,$03,$7F,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "sec",0
-        .word sec__reset,sec__done
+        .word $702D,$7048
         .byte $39,$FC,$FF,$39,$FD,$31,$39,$FE,$31,$39,$FF,$FF
         .byte $00
-        .byte $38,$39,$00
+        .byte $00
         .byte "sed",0
-        .word sed__reset,sed__done
+        .word $704B,$7066
         .byte $39,$FC,$FF,$39,$FD,$38,$39,$FE,$38,$39,$FF,$FF
         .byte $00
-        .byte $38,$39,$00
+        .byte $00
         .byte "sei",0
-        .word sei__reset,sei__done
+        .word $7069,$7084
         .byte $39,$FC,$FF,$39,$FD,$34,$39,$FE,$34,$39,$FF,$FF
         .byte $00
-        .byte $38,$39,$00
+        .byte $00
         .byte "sta_abs",0
-        .word sta_abs__reset,sta_abs__done
+        .word $6E44,$6E68
         .byte $39,$00,$7F,$39,$FC,$75,$39,$FD,$77,$39,$FE,$F5
         .byte $39,$FF,$75,$12,$34,$5A,$3F,$FF,$A5,$00
-        .byte $38,$39,$02,$12,$3F,$00
+        .byte $02,$12,$3F,$00
         .byte "sta_abs_x",0
-        .word sta_abs_x__reset,sta_abs_x__done
+        .word $6852,$6886
         .byte $38,$10,$3C,$39,$FB,$75,$39,$FC,$75,$39,$FD,$77
         .byte $39,$FE,$F5,$39,$FF,$75,$12,$35,$5A,$13,$10,$A5
         .byte $3F,$FF,$7F,$00
-        .byte $38,$39,$12,$13,$21,$3F,$00
+        .byte $12,$13,$21,$3F,$00
         .byte "sta_abs_y",0
-        .word sta_abs_y__reset,sta_abs_y__done
+        .word $6889,$68BD
         .byte $38,$10,$3C,$39,$FB,$75,$39,$FC,$75,$39,$FD,$77
         .byte $39,$FE,$F5,$39,$FF,$75,$12,$35,$5A,$13,$10,$A5
         .byte $3F,$FF,$7F,$00
-        .byte $38,$39,$12,$13,$21,$3F,$00
+        .byte $12,$13,$21,$3F,$00
         .byte "sta_ind_x",0
-        .word sta_ind_x__reset,sta_ind_x__done
+        .word $5DF5,$5E4C
         .byte $38,$00,$30,$38,$10,$45,$38,$11,$23,$38,$24,$34
         .byte $38,$25,$12,$38,$80,$FF,$38,$81,$3F,$38,$FF,$40
         .byte $39,$00,$10,$39,$10,$56,$39,$11,$34,$39,$FC,$75
         .byte $39,$FD,$77,$39,$FE,$F5,$39,$FF,$75,$12,$34,$5A
         .byte $23,$45,$A5,$3F,$FF,$7F,$00
-        .byte $38,$39,$12,$23,$30,$3F,$00
+        .byte $12,$23,$30,$3F,$00
         .byte "sta_ind_y",0
-        .word sta_ind_y__reset,sta_ind_y__done
+        .word $5C9E,$5CFA
         .byte $38,$00,$20,$38,$10,$3C,$38,$20,$30,$38,$21,$12
         .byte $38,$22,$F0,$38,$23,$12,$38,$80,$FF,$38,$81,$3F
         .byte $38,$82,$F0,$38,$83,$FF,$38,$FF,$01,$39,$00,$30
         .byte $39,$FB,$75,$39,$FC,$75,$39,$FD,$77,$39,$FE,$F5
         .byte $39,$FF,$75,$12,$34,$5A,$13,$10,$A5,$3F,$FF,$7F
         .byte $00
-        .byte $38,$39,$12,$13,$21,$3F,$00
+        .byte $12,$13,$21,$3F,$00
         .byte "sta_zp",0
-        .word sta_zp__reset,sta_zp__done
+        .word $6F4D,$6F6C
         .byte $38,$00,$5A,$38,$7F,$7F,$38,$FF,$A5,$39,$FC,$75
         .byte $39,$FD,$77,$39,$FE,$F5,$39,$FF,$75,$00
-        .byte $38,$39,$00
+        .byte $00
         .byte "sta_zp_x",0
-        .word sta_zp_x__reset,sta_zp_x__done
+        .word $6CFE,$6D25
         .byte $38,$10,$A5,$38,$30,$5A,$38,$40,$7F,$39,$FC,$75
         .byte $39,$FD,$77,$39,$FE,$F5,$39,$FF,$75,$00
-        .byte $38,$39,$00
+        .byte $00
         .byte "stx_abs",0
-        .word stx_abs__reset,stx_abs__done
+        .word $6E6B,$6E8F
         .byte $39,$00,$7F,$39,$FC,$75,$39,$FD,$77,$39,$FE,$F5
         .byte $39,$FF,$75,$12,$34,$5A,$3F,$FF,$A5,$00
-        .byte $38,$39,$02,$12,$3F,$00
+        .byte $02,$12,$3F,$00
         .byte "stx_zp",0
-        .word stx_zp__reset,stx_zp__done
+        .word $6F6F,$6F8E
         .byte $38,$00,$5A,$38,$7F,$7F,$38,$FF,$A5,$39,$FC,$75
         .byte $39,$FD,$77,$39,$FE,$F5,$39,$FF,$75,$00
-        .byte $38,$39,$00
+        .byte $00
         .byte "stx_zp_y",0
-        .word stx_zp_y__reset,stx_zp_y__done
+        .word $6D28,$6D4F
         .byte $38,$10,$A5,$38,$30,$5A,$38,$40,$7F,$39,$FC,$75
         .byte $39,$FD,$77,$39,$FE,$F5,$39,$FF,$75,$00
-        .byte $38,$39,$00
+        .byte $00
         .byte "sty_abs",0
-        .word sty_abs__reset,sty_abs__done
+        .word $6E92,$6EB6
         .byte $39,$00,$7F,$39,$FC,$75,$39,$FD,$77,$39,$FE,$F5
         .byte $39,$FF,$75,$12,$34,$5A,$3F,$FF,$A5,$00
-        .byte $38,$39,$02,$12,$3F,$00
+        .byte $02,$12,$3F,$00
         .byte "sty_zp",0
-        .word sty_zp__reset,sty_zp__done
+        .word $6F91,$6FB0
         .byte $38,$00,$5A,$38,$7F,$7F,$38,$FF,$A5,$39,$FC,$75
         .byte $39,$FD,$77,$39,$FE,$F5,$39,$FF,$75,$00
-        .byte $38,$39,$00
+        .byte $00
         .byte "sty_zp_x",0
-        .word sty_zp_x__reset,sty_zp_x__done
+        .word $6D52,$6D79
         .byte $38,$10,$A5,$38,$30,$5A,$38,$40,$7F,$39,$FC,$75
         .byte $39,$FD,$77,$39,$FE,$F5,$39,$FF,$75,$00
-        .byte $38,$39,$00
+        .byte $00
         .byte "tax",0
-        .word tax__reset,tax__done
+        .word $6A30,$6A60
         .byte $39,$FC,$75,$39,$FD,$77,$39,$FE,$F5,$39,$FF,$75
         .byte $03,$00,$5A,$03,$01,$A5,$03,$03,$7F,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "tay",0
-        .word tay__reset,tay__done
+        .word $6A63,$6A93
         .byte $39,$FC,$75,$39,$FD,$77,$39,$FE,$F5,$39,$FF,$75
         .byte $03,$00,$5A,$03,$01,$A5,$03,$03,$7F,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "tsx",0
-        .word tsx__reset,tsx__done
+        .word $68C0,$68F4
         .byte $39,$00,$77,$39,$5A,$75,$39,$7F,$75,$39,$A5,$F5
         .byte $39,$FF,$45,$03,$00,$5A,$03,$01,$A5,$03,$03,$7F
         .byte $00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "txa",0
-        .word txa__reset,txa__done
+        .word $6A96,$6AC6
         .byte $39,$FC,$75,$39,$FD,$77,$39,$FE,$F5,$39,$FF,$75
         .byte $03,$00,$5A,$03,$01,$A5,$03,$03,$7F,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte "txs",0
-        .word txs__reset,txs__done
+        .word $6D7C,$6DA3
         .byte $39,$00,$F5,$39,$7F,$F5,$39,$80,$77,$39,$FF,$77
         .byte $00
-        .byte $38,$39,$00
+        .byte $00
         .byte "tya",0
-        .word tya__reset,tya__done
+        .word $6AC9,$6AF9
         .byte $39,$FC,$75,$39,$FD,$77,$39,$FE,$F5,$39,$FF,$75
         .byte $03,$00,$5A,$03,$01,$A5,$03,$03,$7F,$00
-        .byte $38,$39,$03,$00
+        .byte $03,$00
         .byte 0
 
-        .org $C332
-; ror_abs_x
-ror_abs_x__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$B4
-        sta $1235
-        lda #$4A
-        sta $1310
-        lda #$01
-        sta $2100
-        lda #$FE
-        sta $3FFF
-        lda #$78
-        sta $10
-        lda #$99
-        sta $1210
-        lda #$66
-        sta $2000
-        lda #$04
-        pha
-        plp
-        ldx #$05
-        ror $1230,x
-        php
-        lda #$05
-        pha
-        plp
-        ldx #$20
-        ror $12F0,x
-        php
-        lda #$04
-        pha
-        plp
-        ldx #$FF
-        ror $2001,x
-        php
-        lda #$04
-        pha
-        plp
-        ldx #$00
-        ror $3FFF,x
-        php
-        lda #$05
-        pha
-        plp
-        ldx #$20
-        ror $FFF0,x
-        php
-ror_abs_x__done:
-        jmp selftest_done
-
-        .org $C390
-; adc_zp_x
-adc_zp_x__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$0A
-        sta $30
-        lda #$54
-        sta $10
-        lda #$01
-        sta $80
-        lda #$99
-        sta $0110
-        lda #$66
-        sta $0180
-        lda #$FF
-        sta $0302
-        lda #$44
-        pha
-        plp
-        ldx #$20
-        lda #$50
-        adc $10,x
-        sta $0300
-        php
-        lda #$05
-        pha
-        plp
-        ldx #$20
-        lda #$50
-        adc $F0,x
-        sta $0301
-        php
-        lda #$04
-        pha
-        plp
-        ldx #$FF
-        lda #$FF
-        adc $81,x
-        sta $0302
-        php
-        lda #$05
-        pha
-        plp
-        ldx #$00
-        lda #$7E
-        adc $40,x
-        sta $0303
-        php
-adc_zp_x__done:
-        jmp selftest_done
-
-        .org $C3ED
-; sta_ind_x
-sta_ind_x__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$34
-        sta $24
-        lda #$12
-        sta $25
-        lda #$45
-        sta $10
-        lda #$23
-        sta $11
-        lda #$56
-        sta $0110
-        lda #$34
-        sta $0111
-        lda #$40
-        sta $FF
-        lda #$30
-        sta $00
-        lda #$10
-        sta $0100
-        lda #$FF
-        sta $80
-        lda #$3F
-        sta $81
-        lda #$FF
-        sta $3040
-        ldx #$04
-        lda #$5A
-        sta ($20,x)
-        php
-        ldx #$20
-        lda #$A5
-        sta ($F0,x)
-        php
-        ldx #$FF
-        lda #$00
-        sta ($00,x)
-        php
-        ldx #$00
-        lda #$7F
-        sta ($80,x)
-        php
-sta_ind_x__done:
-        jmp selftest_done
-
-        .org $C447
-; lda_abs_x
-lda_abs_x__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$5A
-        sta $1235
-        lda #$A5
-        sta $1310
-        lda #$7F
-        sta $3FFF
-        lda #$3C
-        sta $10
-        lda #$99
-        sta $1210
-        lda #$66
-        sta $2000
-        lda #$FF
-        sta $0302
-        ldx #$05
-        lda $1230,x
-        sta $0300
-        php
-        ldx #$20
-        lda $12F0,x
-        sta $0301
-        php
-        ldx #$FF
-        lda $2001,x
-        sta $0302
-        php
-        ldx #$00
-        lda $3FFF,x
-        sta $0303
-        php
-        ldx #$20
-        lda $FFF0,x
-        sta $0304
-        php
-lda_abs_x__done:
-        jmp selftest_done
-
-        .org $C4A0
-; lda_abs_y
-lda_abs_y__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$5A
-        sta $1235
-        lda #$A5
-        sta $1310
-        lda #$7F
-        sta $3FFF
-        lda #$3C
-        sta $10
-        lda #$99
-        sta $1210
-        lda #$66
-        sta $2000
-        lda #$FF
-        sta $0302
-        ldy #$05
-        lda $1230,y
-        sta $0300
-        php
-        ldy #$20
-        lda $12F0,y
-        sta $0301
-        php
-        ldy #$FF
-        lda $2001,y
-        sta $0302
-        php
-        ldy #$00
-        lda $3FFF,y
-        sta $0303
-        php
-        ldy #$20
-        lda $FFF0,y
-        sta $0304
-        php
-lda_abs_y__done:
-        jmp selftest_done
-
-        .org $C4F9
-; sbc_zp
-sbc_zp__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$80
-        sta $FF
-        lda #$33
-        sta $80
-        lda #$FF
-        sta $0302
-        lda #$45
-        pha
-        plp
-        lda #$5A
-        sbc $00
-        sta $0300
-        php
-        lda #$05
-        pha
-        plp
-        lda #$25
-        sbc $FF
-        sta $0301
-        php
-        lda #$05
-        pha
-        plp
-        lda #$33
-        sbc $80
-        sta $0302
-        php
-        lda #$04
-        pha
-        plp
-        lda #$80
-        sbc $7F
-        sta $0303
-        php
-sbc_zp__done:
-        jmp selftest_done
-
-        .org $C540
-; jmp_ind
-jmp_ind__t2_nmos:
-        lda #$E2
-        sta $0301
-        jmp jmp_ind__done
-
-        .org $C548
-; ldx_abs_y
-ldx_abs_y__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$5A
-        sta $1235
-        lda #$A5
-        sta $1310
-        lda #$7F
-        sta $3FFF
-        lda #$3C
-        sta $10
-        lda #$99
-        sta $1210
-        lda #$66
-        sta $2000
-        lda #$FF
-        sta $0302
-        ldy #$05
-        ldx $1230,y
-        stx $0300
-        php
-        ldy #$20
-        ldx $12F0,y
-        stx $0301
-        php
-        ldy #$FF
-        ldx $2001,y
-        stx $0302
-        php
-        ldy #$00
-        ldx $3FFF,y
-        stx $0303
-        php
-        ldy #$20
-        ldx $FFF0,y
-        stx $0304
-        php
-ldx_abs_y__done:
-        jmp selftest_done
-
-        .org $C5A1
-; ldy_abs_x
-ldy_abs_x__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$5A
-        sta $1235
-        lda #$A5
-        sta $1310
-        lda #$7F
-        sta $3FFF
-        lda #$3C
-        sta $10
-        lda #$99
-        sta $1210
-        lda #$66
-        sta $2000
-        lda #$FF
-        sta $0302
-        ldx #$05
-        ldy $1230,x
-        sty $0300
-        php
-        ldx #$20
-        ldy $12F0,x
-        sty $0301
-        php
-        ldx #$FF
-        ldy $2001,x
-        sty $0302
-        php
-        ldx #$00
-        ldy $3FFF,x
-        sty $0303
-        php
-        ldx #$20
-        ldy $FFF0,x
-        sty $0304
-        php
-ldy_abs_x__done:
-        jmp selftest_done
-
-        .org $C5FA
-; bit_abs
-bit_abs__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$C0
-        sta $1234
-        lda #$3F
-        sta $3FFF
-        lda #$40
-        sta $0200
-        lda #$80
-        sta $0100
-        lda #$99
-        sta $00
-        lda #$01
-        bit $1234
-        sta $0300
-        php
-        lda #$FF
-        bit $3FFF
-        sta $0301
-        php
-        lda #$40
-        bit $0200
-        sta $0302
-        php
-        lda #$80
-        bit $0100
-        sta $0303
-        php
-bit_abs__done:
-        jmp selftest_done
-
-        .org $C640
-; jmp_ind
-jmp_ind__t2:
-        php
-        lda #$02
-        sta $0301
-        jmp jmp_ind__done
-
-        .org $C649
-; sbc_zp_x
-sbc_zp_x__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$80
-        sta $10
-        lda #$33
-        sta $80
-        lda #$99
-        sta $0110
-        lda #$66
-        sta $0180
-        lda #$FF
-        sta $0302
-        lda #$45
-        pha
-        plp
-        ldx #$20
-        lda #$5A
-        sbc $10,x
-        sta $0300
-        php
-        lda #$05
-        pha
-        plp
-        ldx #$20
-        lda #$25
-        sbc $F0,x
-        sta $0301
-        php
-        lda #$05
-        pha
-        plp
-        ldx #$FF
-        lda #$33
-        sbc $81,x
-        sta $0302
-        php
-        lda #$04
-        pha
-        plp
-        ldx #$00
-        lda #$80
-        sbc $40,x
-        sta $0303
-        php
-sbc_zp_x__done:
-        jmp selftest_done
-
-        .org $C6A2
-; inc_abs_x
-inc_abs_x__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$59
-        sta $1235
-        lda #$7F
-        sta $1310
-        lda #$FF
-        sta $2100
-        lda #$7E
-        sta $3FFF
-        lda #$3B
-        sta $10
-        lda #$99
-        sta $1210
-        lda #$66
-        sta $2000
-        ldx #$05
-        inc $1230,x
-        php
-        ldx #$20
-        inc $12F0,x
-        php
-        ldx #$FF
-        inc $2001,x
-        php
-        ldx #$00
-        inc $3FFF,x
-        php
-        ldx #$20
-        inc $FFF0,x
-        php
-inc_abs_x__done:
-        jmp selftest_done
-
-        .org $C6EC
-; lsr_abs_x
-lsr_abs_x__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$B4
-        sta $1235
-        lda #$FF
-        sta $1310
-        lda #$01
-        sta $2100
-        lda #$FE
-        sta $3FFF
-        lda #$78
-        sta $10
-        lda #$99
-        sta $1210
-        lda #$66
-        sta $2000
-        ldx #$05
-        lsr $1230,x
-        php
-        ldx #$20
-        lsr $12F0,x
-        php
-        ldx #$FF
-        lsr $2001,x
-        php
-        ldx #$00
-        lsr $3FFF,x
-        php
-        ldx #$20
-        lsr $FFF0,x
-        php
-lsr_abs_x__done:
-        jmp selftest_done
-
-        .org $C736
-; rts
-rts__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$FF
-        sta $0312
-        lda #>(rts__r1-1)
-        pha
-        lda #<(rts__r1-1)
-        pha
-        rts
-        lda #$EE
-        sta $0300
-        jmp rts__c2
-rts__r1:
-        tsx
-        stx $0310
-        php
-        pla
-        sta $0320
-        lda #$01
-        sta $0300
-rts__c2:
-        ldx #$FE
-        txs
-        lda #>(rts__r2-1)
-        pha
-        lda #<(rts__r2-1)
-        pha
-        rts
-rts__c3:
-        lda #<(rts__r3-1)
-        sta $01FF
-        lda #>(rts__r3-1)
-        sta $0100
-        ldx #$FE
-        txs
-        rts
-        lda #$EE
-        sta $0302
-rts__done:
-        jmp selftest_done
-
-        .org $C77F
-; ror_zp_x
-ror_zp_x__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$B4
-        sta $30
-        lda #$4A
-        sta $10
-        lda #$01
-        sta $80
-        lda #$FE
-        sta $40
-        lda #$99
-        sta $0110
-        lda #$66
-        sta $0180
-        lda #$04
-        pha
-        plp
-        ldx #$20
-        ror $10,x
-        php
-        lda #$05
-        pha
-        plp
-        ldx #$20
-        ror $F0,x
-        php
-        lda #$04
-        pha
-        plp
-        ldx #$FF
-        ror $81,x
-        php
-        lda #$04
-        pha
-        plp
-        ldx #$00
-        ror $40,x
-        php
-ror_zp_x__done:
-        jmp selftest_done
-
-        .org $C7C7
-; cmp_abs
-cmp_abs__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$5A
-        sta $1234
-        lda #$A5
-        sta $3FFF
-        lda #$01
-        sta $0200
-        lda #$02
-        sta $0100
-        lda #$99
-        sta $00
-        lda #$5A
-        cmp $1234
-        sta $0300
-        php
-        lda #$5A
-        cmp $3FFF
-        sta $0301
-        php
-        lda #$80
-        cmp $0200
-        sta $0302
-        php
-        lda #$01
-        cmp $0100
-        sta $0303
-        php
-cmp_abs__done:
-        jmp selftest_done
-
-        .org $C80D
-; cpx_abs
-cpx_abs__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$5A
-        sta $1234
-        lda #$A5
-        sta $3FFF
-        lda #$01
-        sta $0200
-        lda #$02
-        sta $0100
-        lda #$99
-        sta $00
-        ldx #$5A
-        cpx $1234
-        stx $0300
-        php
-        ldx #$5A
-        cpx $3FFF
-        stx $0301
-        php
-        ldx #$80
-        cpx $0200
-        stx $0302
-        php
-        ldx #$01
-        cpx $0100
-        stx $0303
-        php
-cpx_abs__done:
-        jmp selftest_done
-
-        .org $C853
-; cpy_abs
-cpy_abs__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$5A
-        sta $1234
-        lda #$A5
-        sta $3FFF
-        lda #$01
-        sta $0200
-        lda #$02
-        sta $0100
-        lda #$99
-        sta $00
-        ldy #$5A
-        cpy $1234
-        sty $0300
-        php
-        ldy #$5A
-        cpy $3FFF
-        sty $0301
-        php
-        ldy #$80
-        cpy $0200
-        sty $0302
-        php
-        ldy #$01
-        cpy $0100
-        sty $0303
-        php
-cpy_abs__done:
-        jmp selftest_done
-
-        .org $C899
-; ora_abs
-ora_abs__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$0A
-        sta $1234
-        lda #$25
-        sta $3FFF
-        lda #$0F
-        sta $0100
-        lda #$99
-        sta $00
-        lda #$FF
-        sta $0302
-        lda #$50
-        ora $1234
-        sta $0300
-        php
-        lda #$80
-        ora $3FFF
-        sta $0301
-        php
-        lda #$00
-        ora $0200
-        sta $0302
-        php
-        lda #$70
-        ora $0100
-        sta $0303
-        php
-ora_abs__done:
-        jmp selftest_done
-
-        .org $C8DF
-; dec_abs_x
-dec_abs_x__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$5B
-        sta $1235
-        lda #$01
-        sta $2100
-        lda #$80
-        sta $3FFF
-        lda #$3D
-        sta $10
-        lda #$99
-        sta $1210
-        lda #$66
-        sta $2000
-        ldx #$05
-        dec $1230,x
-        php
-        ldx #$20
-        dec $12F0,x
-        php
-        ldx #$FF
-        dec $2001,x
-        php
-        ldx #$00
-        dec $3FFF,x
-        php
-        ldx #$20
-        dec $FFF0,x
-        php
-dec_abs_x__done:
-        jmp selftest_done
-
-        .org $C924
-; lda_zp_x
-lda_zp_x__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$5A
-        sta $30
-        lda #$A5
-        sta $10
-        lda #$7F
-        sta $40
-        lda #$99
-        sta $0110
-        lda #$66
-        sta $0180
-        lda #$FF
-        sta $0302
-        ldx #$20
-        lda $10,x
-        sta $0300
-        php
-        ldx #$20
-        lda $F0,x
-        sta $0301
-        php
-        ldx #$FF
-        lda $81,x
-        sta $0302
-        php
-        ldx #$00
-        lda $40,x
-        sta $0303
-        php
-lda_zp_x__done:
-        jmp selftest_done
-
-        .org $C969
-; ldx_zp_y
-ldx_zp_y__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$5A
-        sta $30
-        lda #$A5
-        sta $10
-        lda #$7F
-        sta $40
-        lda #$99
-        sta $0110
-        lda #$66
-        sta $0180
-        lda #$FF
-        sta $0302
-        ldy #$20
-        ldx $10,y
-        stx $0300
-        php
-        ldy #$20
-        ldx $F0,y
-        stx $0301
-        php
-        ldy #$FF
-        ldx $81,y
-        stx $0302
-        php
-        ldy #$00
-        ldx $40,y
-        stx $0303
-        php
-ldx_zp_y__done:
-        jmp selftest_done
-
-        .org $C9AE
-; ldy_zp_x
-ldy_zp_x__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$5A
-        sta $30
-        lda #$A5
-        sta $10
-        lda #$7F
-        sta $40
-        lda #$99
-        sta $0110
-        lda #$66
-        sta $0180
-        lda #$FF
-        sta $0302
-        ldx #$20
-        ldy $10,x
-        sty $0300
-        php
-        ldx #$20
-        ldy $F0,x
-        sty $0301
-        php
-        ldx #$FF
-        ldy $81,x
-        sty $0302
-        php
-        ldx #$00
-        ldy $40,x
-        sty $0303
-        php
-ldy_zp_x__done:
-        jmp selftest_done
-
-        .org $C9F3
-; ror_abs
-ror_abs__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$B4
-        sta $1234
-        lda #$4A
-        sta $3FFF
-        lda #$01
-        sta $0200
-        lda #$FE
-        sta $0100
-        lda #$99
-        sta $00
-        lda #$04
-        pha
-        plp
-        ror $1234
-        php
-        lda #$05
-        pha
-        plp
-        ror $3FFF
-        php
-        lda #$04
-        pha
-        plp
-        ror $0200
-        php
-        lda #$04
-        pha
-        plp
-        ror $0100
-        php
-ror_abs__done:
-        jmp selftest_done
-
-        .org $CA35
-; and_zp
-and_zp__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$5A
-        sta $00
-        lda #$A5
-        sta $FF
-        lda #$F0
-        sta $80
-        lda #$FF
-        sta $7F
-        lda #$FF
-        sta $0302
-        lda #$F0
-        and $00
-        sta $0300
-        php
-        lda #$FF
-        and $FF
-        sta $0301
-        php
-        lda #$0F
-        and $80
-        sta $0302
-        php
-        lda #$7F
-        and $7F
-        sta $0303
-        php
-and_zp__done:
-        jmp selftest_done
-
-        .org $CA74
-; eor_zp
-eor_zp__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$A5
-        sta $00
-        lda #$AA
-        sta $FF
-        lda #$C3
-        sta $80
-        lda #$FF
-        sta $7F
-        lda #$FF
-        sta $0302
-        lda #$FF
-        eor $00
-        sta $0300
-        php
-        lda #$0F
-        eor $FF
-        sta $0301
-        php
-        lda #$C3
-        eor $80
-        sta $0302
-        php
-        lda #$80
-        eor $7F
-        sta $0303
-        php
-eor_zp__done:
-        jmp selftest_done
-
-        .org $CAB3
-; jmp_ind
-jmp_ind__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #<jmp_ind__t1
-        sta $0410
-        lda #>jmp_ind__t1
-        sta $0411
-        lda #$40
-        sta $04FF
-        lda #$C5
-        sta $0400
-        lda #$C6
-        sta $0500
-        jmp ($0410)
-        lda #$EE
-        sta $0300
-        jmp jmp_ind__c2
-jmp_ind__t1:
-        php
-        lda #$01
-        sta $0300
-jmp_ind__c2:
-        jmp ($04FF)
-        lda #$EE
-        sta $0301
-        jmp jmp_ind__done
-jmp_ind__done:
-        jmp selftest_done
-
-        .org $CAF2
-; lda_abs
-lda_abs__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$5A
-        sta $1234
-        lda #$A5
-        sta $3FFF
-        lda #$7F
-        sta $0100
-        lda #$99
-        sta $00
-        lda #$FF
-        sta $0302
-        lda $1234
-        sta $0300
-        php
-        lda $3FFF
-        sta $0301
-        php
-        lda $0200
-        sta $0302
-        php
-        lda $0100
-        sta $0303
-        php
-lda_abs__done:
-        jmp selftest_done
-
-        .org $CB30
-; ldx_abs
-ldx_abs__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$5A
-        sta $1234
-        lda #$A5
-        sta $3FFF
-        lda #$7F
-        sta $0100
-        lda #$99
-        sta $00
-        lda #$FF
-        sta $0302
-        ldx $1234
-        stx $0300
-        php
-        ldx $3FFF
-        stx $0301
-        php
-        ldx $0200
-        stx $0302
-        php
-        ldx $0100
-        stx $0303
-        php
-ldx_abs__done:
-        jmp selftest_done
-
-        .org $CB6E
-; ldy_abs
-ldy_abs__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$5A
-        sta $1234
-        lda #$A5
-        sta $3FFF
-        lda #$7F
-        sta $0100
-        lda #$99
-        sta $00
-        lda #$FF
-        sta $0302
-        ldy $1234
-        sty $0300
-        php
-        ldy $3FFF
-        sty $0301
-        php
-        ldy $0200
-        sty $0302
-        php
-        ldy $0100
-        sty $0303
-        php
-ldy_abs__done:
-        jmp selftest_done
-
-        .org $CBAC
-; eor_imm
-eor_imm__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$FF
-        sta $0302
-        lda #$FF
-        sta $0304
-        lda #$FF
-        eor #$A5
-        sta $0300
-        php
-        lda #$0F
-        eor #$AA
-        sta $0301
-        php
-        lda #$C3
-        eor #$C3
-        sta $0302
-        php
-        lda #$80
-        eor #$FF
-        sta $0303
-        php
-        lda #$FF
-        eor #$FF
-        sta $0304
-        php
-eor_imm__done:
-        jmp selftest_done
-
-        .org $CBE8
-; ora_zp
-ora_zp__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$0A
-        sta $00
-        lda #$25
-        sta $FF
-        lda #$0F
-        sta $7F
-        lda #$FF
-        sta $0302
-        lda #$50
-        ora $00
-        sta $0300
-        php
-        lda #$80
-        ora $FF
-        sta $0301
-        php
-        lda #$00
-        ora $80
-        sta $0302
-        php
-        lda #$70
-        ora $7F
-        sta $0303
-        php
-ora_zp__done:
-        jmp selftest_done
-
-        .org $CC23
-; bit_zp
-bit_zp__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$C0
-        sta $00
-        lda #$3F
-        sta $FF
-        lda #$40
-        sta $80
-        lda #$80
-        sta $7F
-        lda #$01
-        bit $00
-        sta $0300
-        php
-        lda #$FF
-        bit $FF
-        sta $0301
-        php
-        lda #$40
-        bit $80
-        sta $0302
-        php
-        lda #$80
-        bit $7F
-        sta $0303
-        php
-bit_zp__done:
-        jmp selftest_done
-
-        .org $CC5D
-; cmp_zp
-cmp_zp__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$5A
-        sta $00
-        lda #$A5
-        sta $FF
-        lda #$01
-        sta $80
-        lda #$02
-        sta $7F
-        lda #$5A
-        cmp $00
-        sta $0300
-        php
-        lda #$5A
-        cmp $FF
-        sta $0301
-        php
-        lda #$80
-        cmp $80
-        sta $0302
-        php
-        lda #$01
-        cmp $7F
-        sta $0303
-        php
-cmp_zp__done:
-        jmp selftest_done
-
-        .org $CC97
-; cpx_zp
-cpx_zp__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$5A
-        sta $00
-        lda #$A5
-        sta $FF
-        lda #$01
-        sta $80
-        lda #$02
-        sta $7F
-        ldx #$5A
-        cpx $00
-        stx $0300
-        php
-        ldx #$5A
-        cpx $FF
-        stx $0301
-        php
-        ldx #$80
-        cpx $80
-        stx $0302
-        php
-        ldx #$01
-        cpx $7F
-        stx $0303
-        php
-cpx_zp__done:
-        jmp selftest_done
-
-        .org $CCD1
-; cpy_zp
-cpy_zp__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$5A
-        sta $00
-        lda #$A5
-        sta $FF
-        lda #$01
-        sta $80
-        lda #$02
-        sta $7F
-        ldy #$5A
-        cpy $00
-        sty $0300
-        php
-        ldy #$5A
-        cpy $FF
-        sty $0301
-        php
-        ldy #$80
-        cpy $80
-        sty $0302
-        php
-        ldy #$01
-        cpy $7F
-        sty $0303
-        php
-cpy_zp__done:
-        jmp selftest_done
-
-        .org $CD0B
-; asl_zp_x
-asl_zp_x__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$2D
-        sta $30
-        lda #$52
-        sta $10
-        lda #$80
-        sta $80
-        lda #$3F
-        sta $40
-        lda #$99
-        sta $0110
-        lda #$66
-        sta $0180
-        ldx #$20
-        asl $10,x
-        php
-        ldx #$20
-        asl $F0,x
-        php
-        ldx #$FF
-        asl $81,x
-        php
-        ldx #$00
-        asl $40,x
-        php
-asl_zp_x__done:
-        jmp selftest_done
-
-        .org $CD43
-; inc_zp_x
-inc_zp_x__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$59
-        sta $30
-        lda #$7F
-        sta $10
-        lda #$FF
-        sta $80
-        lda #$7E
-        sta $40
-        lda #$99
-        sta $0110
-        lda #$66
-        sta $0180
-        ldx #$20
-        inc $10,x
-        php
-        ldx #$20
-        inc $F0,x
-        php
-        ldx #$FF
-        inc $81,x
-        php
-        ldx #$00
-        inc $40,x
-        php
-inc_zp_x__done:
-        jmp selftest_done
-
-        .org $CD7B
-; lsr_zp_x
-lsr_zp_x__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$B4
-        sta $30
-        lda #$FF
-        sta $10
-        lda #$01
-        sta $80
-        lda #$FE
-        sta $40
-        lda #$99
-        sta $0110
-        lda #$66
-        sta $0180
-        ldx #$20
-        lsr $10,x
-        php
-        ldx #$20
-        lsr $F0,x
-        php
-        ldx #$FF
-        lsr $81,x
-        php
-        ldx #$00
-        lsr $40,x
-        php
-lsr_zp_x__done:
-        jmp selftest_done
-
-        .org $CDB3
-; ora_imm
-ora_imm__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$FF
-        sta $0302
-        lda #$50
-        ora #$0A
-        sta $0300
-        php
-        lda #$80
-        ora #$25
-        sta $0301
-        php
-        lda #$00
-        ora #$00
-        sta $0302
-        php
-        lda #$70
-        ora #$0F
-        sta $0303
-        php
-        lda #$AA
-        ora #$55
-        sta $0304
-        php
-ora_imm__done:
-        jmp selftest_done
-
-        .org $CDEA
-; sta_abs_x
-sta_abs_x__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$FF
-        sta $2100
-        ldx #$05
-        lda #$5A
-        sta $1230,x
-        php
-        ldx #$20
-        lda #$A5
-        sta $12F0,x
-        php
-        ldx #$FF
-        lda #$00
-        sta $2001,x
-        php
-        ldx #$00
-        lda #$7F
-        sta $3FFF,x
-        php
-        ldx #$20
-        lda #$3C
-        sta $FFF0,x
-        php
-sta_abs_x__done:
-        jmp selftest_done
-
-        .org $CE21
-; sta_abs_y
-sta_abs_y__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$FF
-        sta $2100
-        ldy #$05
-        lda #$5A
-        sta $1230,y
-        php
-        ldy #$20
-        lda #$A5
-        sta $12F0,y
-        php
-        ldy #$FF
-        lda #$00
-        sta $2001,y
-        php
-        ldy #$00
-        lda #$7F
-        sta $3FFF,y
-        php
-        ldy #$20
-        lda #$3C
-        sta $FFF0,y
-        php
-sta_abs_y__done:
-        jmp selftest_done
-
-        .org $CE58
-; tsx
-tsx__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$FF
-        sta $0302
-        ldx #$5A
-        txs
-        ldy #$80
-        tsx
-        stx $0300
-        php
-        ldx #$A5
-        txs
-        ldy #$00
-        tsx
-        stx $0301
-        php
-        ldx #$00
-        txs
-        ldy #$80
-        tsx
-        stx $0302
-        php
-        ldx #$7F
-        txs
-        ldy #$80
-        tsx
-        stx $0303
-        php
-tsx__done:
-        jmp selftest_done
-
-        .org $CE8F
-; rol_zp
-rol_zp__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$2D
-        sta $00
-        lda #$52
-        sta $FF
-        lda #$80
-        sta $80
-        lda #$3F
-        sta $7F
-        lda #$04
-        pha
-        plp
-        rol $00
-        php
-        lda #$05
-        pha
-        plp
-        rol $FF
-        php
-        lda #$04
-        pha
-        plp
-        rol $80
-        php
-        lda #$05
-        pha
-        plp
-        rol $7F
-        php
-rol_zp__done:
-        jmp selftest_done
-
-        .org $CEC5
-; ror_zp
-ror_zp__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$B4
-        sta $00
-        lda #$4A
-        sta $FF
-        lda #$01
-        sta $80
-        lda #$FE
-        sta $7F
-        lda #$04
-        pha
-        plp
-        ror $00
-        php
-        lda #$05
-        pha
-        plp
-        ror $FF
-        php
-        lda #$04
-        pha
-        plp
-        ror $80
-        php
-        lda #$04
-        pha
-        plp
-        ror $7F
-        php
-ror_zp__done:
-        jmp selftest_done
-
-        .org $CEFB
-; dec_zp_x
-dec_zp_x__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$5B
-        sta $30
-        lda #$01
-        sta $80
-        lda #$80
-        sta $40
-        lda #$99
-        sta $0110
-        lda #$66
-        sta $0180
-        ldx #$20
-        dec $10,x
-        php
-        ldx #$20
-        dec $F0,x
-        php
-        ldx #$FF
-        dec $81,x
-        php
-        ldx #$00
-        dec $40,x
-        php
-dec_zp_x__done:
-        jmp selftest_done
-
-        .org $CF2F
-; lda_zp
-lda_zp__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$5A
-        sta $00
-        lda #$A5
-        sta $FF
-        lda #$7F
-        sta $7F
-        lda #$FF
-        sta $0302
-        lda $00
-        sta $0300
-        php
-        lda $FF
-        sta $0301
-        php
-        lda $80
-        sta $0302
-        php
-        lda $7F
-        sta $0303
-        php
-lda_zp__done:
-        jmp selftest_done
-
-        .org $CF62
-; ldx_zp
-ldx_zp__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$5A
-        sta $00
-        lda #$A5
-        sta $FF
-        lda #$7F
-        sta $7F
-        lda #$FF
-        sta $0302
-        ldx $00
-        stx $0300
-        php
-        ldx $FF
-        stx $0301
-        php
-        ldx $80
-        stx $0302
-        php
-        ldx $7F
-        stx $0303
-        php
-ldx_zp__done:
-        jmp selftest_done
-
-        .org $CF95
-; ldy_zp
-ldy_zp__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$5A
-        sta $00
-        lda #$A5
-        sta $FF
-        lda #$7F
-        sta $7F
-        lda #$FF
-        sta $0302
-        ldy $00
-        sty $0300
-        php
-        ldy $FF
-        sty $0301
-        php
-        ldy $80
-        sty $0302
-        php
-        ldy $7F
-        sty $0303
-        php
-ldy_zp__done:
-        jmp selftest_done
-
-        .org $CFC8
-; tax
-tax__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$FF
-        sta $0302
-        lda #$5A
-        ldy #$80
-        tax
-        stx $0300
-        php
-        lda #$A5
-        ldy #$00
-        tax
-        stx $0301
-        php
-        lda #$00
-        ldy #$80
-        tax
-        stx $0302
-        php
-        lda #$7F
-        ldy #$80
-        tax
-        stx $0303
-        php
-tax__done:
-        jmp selftest_done
-
-        .org $CFFB
-; tay
-tay__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$FF
-        sta $0302
-        lda #$5A
-        ldx #$80
-        tay
-        sty $0300
-        php
-        lda #$A5
-        ldx #$00
-        tay
-        sty $0301
-        php
-        lda #$00
-        ldx #$80
-        tay
-        sty $0302
-        php
-        lda #$7F
-        ldx #$80
-        tay
-        sty $0303
-        php
-tay__done:
-        jmp selftest_done
-
-        .org $D02E
-; txa
-txa__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$FF
-        sta $0302
-        ldx #$5A
-        ldy #$80
-        txa
-        sta $0300
-        php
-        ldx #$A5
-        ldy #$00
-        txa
-        sta $0301
-        php
-        ldx #$00
-        ldy #$80
-        txa
-        sta $0302
-        php
-        ldx #$7F
-        ldy #$80
-        txa
-        sta $0303
-        php
-txa__done:
-        jmp selftest_done
-
-        .org $D061
-; tya
-tya__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$FF
-        sta $0302
-        ldy #$5A
-        ldx #$80
-        tya
-        sta $0300
-        php
-        ldy #$A5
-        ldx #$00
-        tya
-        sta $0301
-        php
-        ldy #$00
-        ldx #$80
-        tya
-        sta $0302
-        php
-        ldy #$7F
-        ldx #$80
-        tya
-        sta $0303
-        php
-tya__done:
-        jmp selftest_done
-
-        .org $D094
-; inc_abs
-inc_abs__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$59
-        sta $1234
-        lda #$7F
-        sta $3FFF
-        lda #$FF
-        sta $0200
-        lda #$7E
-        sta $0100
-        lda #$99
-        sta $00
-        inc $1234
-        php
-        inc $3FFF
-        php
-        inc $0200
-        php
-        inc $0100
-        php
-inc_abs__done:
-        jmp selftest_done
-
-        .org $D0C6
-; jmp_abs
-jmp_abs__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        jmp jmp_abs__j1
-        lda #$EE
-        sta $0300
-        jmp jmp_abs__c2
-jmp_abs__j1:
-        php
-        lda #$01
-        sta $0300
-jmp_abs__c2:
-        jmp jmp_abs__j2
-jmp_abs__j2_back:
-        jmp jmp_abs__j3_fwd
-jmp_abs__j3:
-        php
-        lda #$03
-        sta $0302
-        jmp jmp_abs__done
-jmp_abs__j3_fwd:
-        jmp jmp_abs__j3
-        lda #$EE
-        sta $0302
-jmp_abs__done:
-        jmp selftest_done
-
-        .org $D0F8
-; lsr_abs
-lsr_abs__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$B4
-        sta $1234
-        lda #$FF
-        sta $3FFF
-        lda #$01
-        sta $0200
-        lda #$FE
-        sta $0100
-        lda #$99
-        sta $00
-        lsr $1234
-        php
-        lsr $3FFF
-        php
-        lsr $0200
-        php
-        lsr $0100
-        php
-lsr_abs__done:
-        jmp selftest_done
-
-        .org $D12A
-; pha
-pha__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$FF
-        sta $017E
-        ldx #$80
-        txs
-        lda #$5A
-        pha
-        lda #$A5
-        pha
-        lda #$00
-        pha
-        tsx
-        stx $0300
-        php
-        ldx #$01
-        txs
-        lda #$C3
-        pha
-        lda #$3C
-        pha
-        lda #$81
-        pha
-        tsx
-        stx $0301
-        php
-pha__done:
-        jmp selftest_done
-
-        .org $D15B
-; nop
-nop__reset:
-        ldx #$FF
-        txs
-        lda #$FF
-        pha
-        ldx #$A5
-        ldy #$7F
-        lda #$5A
-        plp
-        nop
-        php
-        sta $0300
-        stx $0301
-        sty $0302
-        lda #$00
-        pha
-        ldx #$C3
-        ldy #$81
-        lda #$3C
-        plp
-        nop
-        php
-        sta $0303
-        stx $0304
-        sty $0305
-nop__done:
-        jmp selftest_done
-
-        .org $D18B
-; dey
-dey__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$FF
-        sta $0302
-        ldy #$5B
-        dey
-        sty $0300
-        php
-        ldy #$00
-        dey
-        sty $0301
-        php
-        ldy #$01
-        dey
-        sty $0302
-        php
-        ldy #$80
-        dey
-        sty $0303
-        php
-dey__done:
-        jmp selftest_done
-
-        .org $D1B6
-; inx
-inx__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$FF
-        sta $0302
-        ldx #$59
-        inx
-        stx $0300
-        php
-        ldx #$7F
-        inx
-        stx $0301
-        php
-        ldx #$FF
-        inx
-        stx $0302
-        php
-        ldx #$7E
-        inx
-        stx $0303
-        php
-inx__done:
-        jmp selftest_done
-
-        .org $D1E1
-; iny
-iny__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$FF
-        sta $0302
-        ldy #$59
-        iny
-        sty $0300
-        php
-        ldy #$7F
-        iny
-        sty $0301
-        php
-        ldy #$FF
-        iny
-        sty $0302
-        php
-        ldy #$7E
-        iny
-        sty $0303
-        php
-iny__done:
-        jmp selftest_done
-
-        .org $D20C
-; lsr_acc
-lsr_acc__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$FF
-        sta $0301
-        lda #$B4
-        lsr
-        sta $0300
-        php
-        lda #$01
-        lsr
-        sta $0301
-        php
-        lda #$81
-        lsr
-        sta $0302
-        php
-        lda #$FE
-        lsr
-        sta $0303
-        php
-lsr_acc__done:
-        jmp selftest_done
-
-        .org $D237
-; sta_zp_x
-sta_zp_x__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$FF
-        sta $80
-        ldx #$20
-        lda #$5A
-        sta $10,x
-        php
-        ldx #$20
-        lda #$A5
-        sta $F0,x
-        php
-        ldx #$FF
-        lda #$00
-        sta $81,x
-        php
-        ldx #$00
-        lda #$7F
-        sta $40,x
-        php
-sta_zp_x__done:
-        jmp selftest_done
-
-        .org $D261
-; stx_zp_y
-stx_zp_y__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$FF
-        sta $80
-        ldy #$20
-        ldx #$5A
-        stx $10,y
-        php
-        ldy #$20
-        ldx #$A5
-        stx $F0,y
-        php
-        ldy #$FF
-        ldx #$00
-        stx $81,y
-        php
-        ldy #$00
-        ldx #$7F
-        stx $40,y
-        php
-stx_zp_y__done:
-        jmp selftest_done
-
-        .org $D28B
-; sty_zp_x
-sty_zp_x__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$FF
-        sta $80
-        ldx #$20
-        ldy #$5A
-        sty $10,x
-        php
-        ldx #$20
-        ldy #$A5
-        sty $F0,x
-        php
-        ldx #$FF
-        ldy #$00
-        sty $81,x
-        php
-        ldx #$00
-        ldy #$7F
-        sty $40,x
-        php
-sty_zp_x__done:
-        jmp selftest_done
-
-        .org $D2B5
-; txs
-txs__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        ldy #$00
-        ldx #$80
-        ldy #$00
-        txs
-        php
-        ldy #$80
-        ldx #$00
-        ldy #$80
-        txs
-        php
-        ldy #$00
-        ldx #$FF
-        ldy #$00
-        txs
-        php
-        ldy #$80
-        ldx #$7F
-        ldy #$80
-        txs
-        php
-txs__done:
-        jmp selftest_done
-
-        .org $D2DF
-; plp
-plp__reset:
-        ldx #$FF
-        txs
-        lda #$FF
-        pha
-        ldy #$00
-        plp
-        php
-        lda #$00
-        pha
-        ldy #$80
-        plp
-        php
-        lda #$C3
-        pha
-        ldy #$00
-        plp
-        php
-        lda #$3C
-        pha
-        ldy #$80
-        plp
-        php
-        lda #$CF
-        pha
-        ldy #$00
-        plp
-        php
-plp__done:
-        jmp selftest_done
-
-        .org $D308
-; lda_imm
-lda_imm__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$FF
-        sta $0302
-        lda #$5A
-        sta $0300
-        php
-        lda #$A5
-        sta $0301
-        php
-        lda #$00
-        sta $0302
-        php
-        lda #$7F
-        sta $0303
-        php
-lda_imm__done:
-        jmp selftest_done
-
-        .org $D32F
-; ldx_imm
-ldx_imm__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$FF
-        sta $0302
-        ldx #$5A
-        stx $0300
-        php
-        ldx #$A5
-        stx $0301
-        php
-        ldx #$00
-        stx $0302
-        php
-        ldx #$7F
-        stx $0303
-        php
-ldx_imm__done:
-        jmp selftest_done
-
-        .org $D356
-; ldy_imm
-ldy_imm__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$FF
-        sta $0302
-        ldy #$5A
-        sty $0300
-        php
-        ldy #$A5
-        sty $0301
-        php
-        ldy #$00
-        sty $0302
-        php
-        ldy #$7F
-        sty $0303
-        php
-ldy_imm__done:
-        jmp selftest_done
-
-        .org $D37D
-; sta_abs
-sta_abs__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$FF
-        sta $0200
-        lda #$5A
-        sta $1234
-        php
-        lda #$A5
-        sta $3FFF
-        php
-        lda #$00
-        sta $0200
-        php
-        lda #$7F
-        sta $0100
-        php
-sta_abs__done:
-        jmp selftest_done
-
-        .org $D3A4
-; stx_abs
-stx_abs__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$FF
-        sta $0200
-        ldx #$5A
-        stx $1234
-        php
-        ldx #$A5
-        stx $3FFF
-        php
-        ldx #$00
-        stx $0200
-        php
-        ldx #$7F
-        stx $0100
-        php
-stx_abs__done:
-        jmp selftest_done
-
-        .org $D3CB
-; sty_abs
-sty_abs__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$FF
-        sta $0200
-        ldy #$5A
-        sty $1234
-        php
-        ldy #$A5
-        sty $3FFF
-        php
-        ldy #$00
-        sty $0200
-        php
-        ldy #$7F
-        sty $0100
-        php
-sty_abs__done:
-        jmp selftest_done
-
-        .org $D3F2
-; asl_zp
-asl_zp__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$2D
-        sta $00
-        lda #$52
-        sta $FF
-        lda #$80
-        sta $80
-        lda #$3F
-        sta $7F
-        asl $00
-        php
-        asl $FF
-        php
-        asl $80
-        php
-        asl $7F
-        php
-asl_zp__done:
-        jmp selftest_done
-
-        .org $D418
-; inc_zp
-inc_zp__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$59
-        sta $00
-        lda #$7F
-        sta $FF
-        lda #$FF
-        sta $80
-        lda #$7E
-        sta $7F
-        inc $00
-        php
-        inc $FF
-        php
-        inc $80
-        php
-        inc $7F
-        php
-inc_zp__done:
-        jmp selftest_done
-
-        .org $D43E
-; lsr_zp
-lsr_zp__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$B4
-        sta $00
-        lda #$FF
-        sta $FF
-        lda #$01
-        sta $80
-        lda #$FE
-        sta $7F
-        lsr $00
-        php
-        lsr $FF
-        php
-        lsr $80
-        php
-        lsr $7F
-        php
-lsr_zp__done:
-        jmp selftest_done
-
-        .org $D464
-; dec_zp
-dec_zp__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$5B
-        sta $00
-        lda #$01
-        sta $80
-        lda #$80
-        sta $7F
-        dec $00
-        php
-        dec $FF
-        php
-        dec $80
-        php
-        dec $7F
-        php
-dec_zp__done:
-        jmp selftest_done
-
-        .org $D486
-; sta_zp
-sta_zp__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$FF
-        sta $80
-        lda #$5A
-        sta $00
-        php
-        lda #$A5
-        sta $FF
-        php
-        lda #$00
-        sta $80
-        php
-        lda #$7F
-        sta $7F
-        php
-sta_zp__done:
-        jmp selftest_done
-
-        .org $D4A8
-; stx_zp
-stx_zp__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$FF
-        sta $80
-        ldx #$5A
-        stx $00
-        php
-        ldx #$A5
-        stx $FF
-        php
-        ldx #$00
-        stx $80
-        php
-        ldx #$7F
-        stx $7F
-        php
-stx_zp__done:
-        jmp selftest_done
-
-        .org $D4CA
-; sty_zp
-sty_zp__reset:
-        ldx #$FF
-        txs
-        lda #$45
-        pha
-        plp
-        lda #$FF
-        sta $80
-        ldy #$5A
-        sty $00
-        php
-        ldy #$A5
-        sty $FF
-        php
-        ldy #$00
-        sty $80
-        php
-        ldy #$7F
-        sty $7F
-        php
-sty_zp__done:
-        jmp selftest_done
-
-        .org $D4EC
-; php
-php__reset:
-        ldx #$FF
-        txs
-        lda #$00
-        pha
-        plp
-        php
-        lda #$FF
-        pha
-        plp
-        php
-        lda #$C3
-        pha
-        plp
-        php
-        lda #$0C
-        pha
-        plp
-        php
-        lda #$41
-        pha
-        plp
-        php
-        php
-php__done:
-        jmp selftest_done
-
-        .org $D50C
-; clc
-clc__reset:
-        ldx #$FF
-        txs
-        lda #$FF
-        pha
-        plp
-        clc
-        php
-        lda #$00
-        pha
-        plp
-        clc
-        php
-        lda #$01
-        pha
-        plp
-        clc
-        php
-        lda #$FE
-        pha
-        plp
-        clc
-        php
-clc__done:
-        jmp selftest_done
-
-        .org $D52A
-; cld
-cld__reset:
-        ldx #$FF
-        txs
-        lda #$FF
-        pha
-        plp
-        cld
-        php
-        lda #$00
-        pha
-        plp
-        cld
-        php
-        lda #$08
-        pha
-        plp
-        cld
-        php
-        lda #$F7
-        pha
-        plp
-        cld
-        php
-cld__done:
-        jmp selftest_done
-
-        .org $D548
-; cli
-cli__reset:
-        ldx #$FF
-        txs
-        lda #$FF
-        pha
-        plp
-        cli
-        php
-        lda #$00
-        pha
-        plp
-        cli
-        php
-        lda #$04
-        pha
-        plp
-        cli
-        php
-        lda #$FB
-        pha
-        plp
-        cli
-        php
-cli__done:
-        jmp selftest_done
-
-        .org $D566
-; clv
-clv__reset:
-        ldx #$FF
-        txs
-        lda #$FF
-        pha
-        plp
-        clv
-        php
-        lda #$00
-        pha
-        plp
-        clv
-        php
-        lda #$40
-        pha
-        plp
-        clv
-        php
-        lda #$BF
-        pha
-        plp
-        clv
-        php
-clv__done:
-        jmp selftest_done
-
-        .org $D584
-; sec
-sec__reset:
-        ldx #$FF
-        txs
-        lda #$FF
-        pha
-        plp
-        sec
-        php
-        lda #$00
-        pha
-        plp
-        sec
-        php
-        lda #$01
-        pha
-        plp
-        sec
-        php
-        lda #$FE
-        pha
-        plp
-        sec
-        php
-sec__done:
-        jmp selftest_done
-
-        .org $D5A2
-; sed
-sed__reset:
-        ldx #$FF
-        txs
-        lda #$FF
-        pha
-        plp
-        sed
-        php
-        lda #$00
-        pha
-        plp
-        sed
-        php
-        lda #$08
-        pha
-        plp
-        sed
-        php
-        lda #$F7
-        pha
-        plp
-        sed
-        php
-sed__done:
-        jmp selftest_done
-
-        .org $D5C0
-; sei
-sei__reset:
-        ldx #$FF
-        txs
-        lda #$FF
-        pha
-        plp
-        sei
-        php
-        lda #$00
-        pha
-        plp
-        sei
-        php
-        lda #$04
-        pha
-        plp
-        sei
-        php
-        lda #$FB
-        pha
-        plp
-        sei
-        php
-sei__done:
-        jmp selftest_done
+; The test programs: 12423 bytes, packed into 6693. Each block's address in RAM:
+;   $4000 rti
+;   $4069 and_ind_y
+;   $4100 jsr_rts
+;   $4159 eor_ind_y
+;   $41F0 bcc
+;   $41FB sbc_imm
+;   $4271 bcc
+;   $427A lda_ind_y
+;   $4300 bcc
+;   $4307 and_ind_x
+;   $4390 bcc
+;   $4399 adc_abs
+;   $43F0 bcs
+;   $440E bcc
+;   $4419 pla
+;   $4471 bcs
+;   $447A eor_ind_x
+;   $4500 bcs
+;   $4507 brk_rti
+;   $4590 bcs
+;   $4599 and_zp_x
+;   $45F0 beq
+;   $460E bcs
+;   $4619 eor_zp_x
+;   $4671 beq
+;   $467A cmp_ind_x
+;   $4700 beq
+;   $4707 ora_ind_x
+;   $4790 beq
+;   $4799 rol_acc
+;   $47F0 bmi
+;   $480E beq
+;   $4819 ror_acc
+;   $4871 bmi
+;   $487A adc_imm
+;   $4900 bmi
+;   $4907 adc_abs_x
+;   $4990 bmi
+;   $4999 sbc_abs
+;   $49F0 bne
+;   $4A0E bmi
+;   $4A19 ora_zp_x
+;   $4A71 bne
+;   $4A7A adc_abs_y
+;   $4B00 bne
+;   $4B07 lda_ind_x
+;   $4B90 bne
+;   $4B99 cmp_zp_x
+;   $4BF0 bpl
+;   $4BFE brk
+;   $4C0E bne
+;   $4C19 adc_zp
+;   $4C71 bpl
+;   $4C7A sbc_abs_x
+;   $4D00 bpl
+;   $4D07 sbc_abs_y
+;   $4D90 bpl
+;   $4D99 cmp_abs_x
+;   $4DFE brk_rti
+;   $4E0E bpl
+;   $4E19 adc_ind_y
+;   $4EBD rol_abs
+;   $4F00 brk
+;   $4F03 sbc_ind_y
+;   $4FA2 cmp_ind_y
+;   $5032 ora_ind_y
+;   $50C2 lda_abs
+;   $5100 brk_rti
+;   $5135 adc_ind_x
+;   $51C4 asl_acc
+;   $51F0 bvc
+;   $51FB cmp_imm
+;   $5271 bvc
+;   $527A cpx_imm
+;   $5300 bvc
+;   $5307 cpy_imm
+;   $5370 brk
+;   $5390 bvc
+;   $5399 and_abs
+;   $53F0 bvs
+;   $540E bvc
+;   $5419 eor_abs
+;   $5471 bvs
+;   $547A and_abs_x
+;   $54E2 clc
+;   $5500 bvs
+;   $5507 and_abs_y
+;   $556F jsr
+;   $5590 bvs
+;   $5599 cmp_abs_y
+;   $55FE jsr
+;   $560E bvs
+;   $5619 sbc_ind_x
+;   $56A3 adc_zp_x
+;   $5700 jmp_abs
+;   $5709 eor_abs_x
+;   $5771 eor_abs_y
+;   $57D9 bcc
+;   $5840 bcs
+;   $58A7 lda_abs_x
+;   $5900 jsr
+;   $5933 beq
+;   $599A ora_abs_x
+;   $59FE jsr_rts
+;   $5A07 bmi
+;   $5A6E bne
+;   $5AD5 dex
+;   $5B00 jsr_rts
+;   $5B06 bpl
+;   $5B6D bvc
+;   $5BD4 bvs
+;   $5C3B ora_abs_y
+;   $5C9E sta_ind_y
+;   $5D00 jsr_rts
+;   $5D39 rol_abs_x
+;   $5D97 ror_abs_x
+;   $5DF5 sta_ind_x
+;   $5E4F lda_abs_y
+;   $5EA8 asl_abs_x
+;   $5F00 rts
+;   $5F08 ldx_abs_y
+;   $5F61 ldy_abs_x
+;   $5FBA bit_abs
+;   $6000 rts
+;   $6011 sbc_zp_x
+;   $606A inc_abs_x
+;   $60B4 lsr_abs_x
+;   $6100 rts
+;   $6111 rts
+;   $615A rol_zp_x
+;   $61A2 ror_zp_x
+;   $61EA sbc_zp
+;   $6231 cmp_abs
+;   $6277 cpx_abs
+;   $62BD cpy_abs
+;   $6303 ora_abs
+;   $6349 dec_abs_x
+;   $638E lda_zp_x
+;   $63D3 ldx_zp_y
+;   $6418 ldy_zp_x
+;   $645D ror_abs
+;   $649F and_zp
+;   $64DE eor_zp
+;   $651D jmp_ind
+;   $655C ldx_abs
+;   $659A ldy_abs
+;   $65D8 and_imm
+;   $6614 eor_imm
+;   $6650 ora_zp
+;   $668B bit_zp
+;   $66C5 cmp_zp
+;   $66FF cpx_zp
+;   $6739 cpy_zp
+;   $6773 asl_zp_x
+;   $67AB inc_zp_x
+;   $67E3 lsr_zp_x
+;   $681B ora_imm
+;   $6852 sta_abs_x
+;   $6889 sta_abs_y
+;   $68C0 tsx
+;   $68F7 rol_zp
+;   $692D ror_zp
+;   $6963 dec_zp_x
+;   $6997 lda_zp
+;   $69CA ldx_zp
+;   $69FD ldy_zp
+;   $6A30 tax
+;   $6A63 tay
+;   $6A96 txa
+;   $6AC9 tya
+;   $6AFC asl_abs
+;   $6B2E inc_abs
+;   $6B60 jmp_abs
+;   $6B92 lsr_abs
+;   $6BC4 pha
+;   $6BF5 nop
+;   $6C25 dec_abs
+;   $6C52 dey
+;   $6C7D inx
+;   $6CA8 iny
+;   $6CD3 lsr_acc
+;   $6CFE sta_zp_x
+;   $6D28 stx_zp_y
+;   $6D52 sty_zp_x
+;   $6D7C txs
+;   $6DA6 plp
+;   $6DCF lda_imm
+;   $6DF6 ldx_imm
+;   $6E1D ldy_imm
+;   $6E44 sta_abs
+;   $6E6B stx_abs
+;   $6E92 sty_abs
+;   $6EB9 asl_zp
+;   $6EDF inc_zp
+;   $6F05 lsr_zp
+;   $6F2B dec_zp
+;   $6F4D sta_zp
+;   $6F6F stx_zp
+;   $6F91 sty_zp
+;   $6FB3 php
+;   $6FD3 cld
+;   $6FF1 cli
+;   $700F clv
+;   $702D sec
+;   $704B sed
+;   $7069 sei
+packed:
+        .byte $1E,$A2,$FF,$9A,$A9,$40,$48,$A9,$17,$48,$A9,$FF,$48,$A0,$00,$40
+        .byte $A9,$EE,$8D,$00,$03,$4C,$21,$40,$08,$68,$8D,$10,$03,$A9,$01,$80
+        .byte $11,$40,$81,$03,$40,$07,$35,$48,$A9,$00,$48,$A0,$80,$81,$0E,$40
+        .byte $04,$01,$03,$4C,$3F,$81,$16,$40,$19,$11,$03,$A9,$02,$8D,$01,$03
+        .byte $A9,$C3,$8D,$FE,$01,$A9,$5C,$8D,$FF,$01,$A9,$40,$8D,$00,$01,$A2
+        .byte $FD,$9A,$83,$0C,$40,$04,$02,$03,$4C,$66,$81,$16,$40,$04,$12,$03
+        .byte $A9,$03,$81,$56,$40,$02,$00,$C0,$81,$00,$40,$75,$45,$48,$28,$A9
+        .byte $30,$85,$20,$A9,$12,$85,$21,$A9,$F0,$85,$22,$A9,$12,$85,$23,$A9
+        .byte $01,$85,$FF,$A9,$20,$85,$00,$A9,$30,$8D,$00,$01,$A9,$FF,$85,$80
+        .byte $A9,$3F,$85,$81,$A9,$F0,$85,$82,$A9,$FF,$85,$83,$A9,$5A,$8D,$34
+        .byte $12,$A9,$A5,$8D,$10,$13,$A9,$F0,$8D,$00,$21,$A9,$FF,$8D,$FF,$3F
+        .byte $A9,$FF,$85,$10,$A9,$99,$8D,$10,$12,$A9,$66,$8D,$00,$20,$A9,$77
+        .byte $8D,$00,$31,$A9,$FF,$8D,$02,$03,$A0,$04,$A9,$F0,$31,$20,$8D,$00
+        .byte $03,$08,$A0,$20,$A9,$FF,$31,$22,$8D,$01,$03,$08,$A0,$FF,$A9,$0F
+        .byte $31,$81,$C5,$40,$09,$08,$A0,$00,$A9,$7F,$31,$80,$8D,$03,$82,$D1
+        .byte $40,$0C,$3C,$31,$82,$8D,$04,$03,$08,$4C,$00,$C0,$00,$00,$85,$69
+        .byte $40,$25,$FF,$8D,$08,$03,$8D,$0C,$03,$20,$00,$5D,$EE,$00,$03,$BA
+        .byte $8E,$01,$03,$A9,$12,$A2,$34,$A0,$56,$20,$06,$5D,$8D,$02,$03,$8E
+        .byte $03,$03,$8C,$04,$03,$08,$68,$81,$0C,$41,$25,$07,$5D,$20,$0D,$5D
+        .byte $BA,$8E,$05,$03,$20,$2F,$5D,$20,$2F,$5D,$AD,$06,$03,$8D,$07,$03
+        .byte $A2,$00,$9A,$20,$33,$5D,$BA,$8E,$08,$03,$A2,$FF,$9A,$4C,$FE,$59
+        .byte $B5,$66,$40,$01,$A5,$81,$9F,$40,$01,$AA,$81,$A4,$40,$01,$C3,$86
+        .byte $A9,$40,$01,$33,$96,$B3,$40,$02,$FF,$51,$85,$CE,$40,$02,$0F,$51
+        .byte $85,$D8,$40,$02,$C3,$51,$85,$E2,$40,$02,$80,$51,$80,$EC,$40,$84
+        .byte $C1,$41,$87,$F6,$40,$0B,$90,$7F,$08,$A9,$EE,$8D,$04,$03,$4C,$00
+        .byte $43,$87,$00,$41,$0F,$06,$03,$A9,$FF,$8D,$07,$03,$A9,$05,$48,$28
+        .byte $A9,$05,$E9,$03,$81,$CF,$40,$82,$0C,$42,$05,$00,$E9,$01,$8D,$01
+        .byte $84,$16,$42,$05,$80,$E9,$01,$8D,$02,$84,$16,$42,$03,$7F,$E9,$FF
+        .byte $81,$ED,$40,$02,$A9,$04,$84,$0E,$42,$01,$04,$84,$3A,$42,$05,$00
+        .byte $E9,$00,$8D,$05,$84,$16,$42,$05,$40,$E9,$40,$8D,$06,$84,$3A,$42
+        .byte $05,$01,$E9,$00,$8D,$07,$84,$F9,$40,$80,$17,$42,$83,$F5,$41,$BC
+        .byte $69,$40,$01,$7F,$81,$AE,$40,$01,$3C,$95,$B3,$40,$01,$B1,$84,$CE
+        .byte $40,$01,$B1,$84,$D8,$40,$01,$B1,$84,$E2,$40,$01,$B1,$84,$EC,$40
+        .byte $01,$B1,$85,$F6,$40,$07,$A9,$CE,$48,$28,$4C,$0E,$44,$85,$69,$40
+        .byte $23,$34,$85,$24,$A9,$12,$85,$25,$A9,$45,$85,$10,$A9,$23,$85,$11
+        .byte $A9,$56,$8D,$10,$01,$A9,$34,$8D,$11,$01,$A9,$40,$85,$FF,$A9,$30
+        .byte $85,$00,$A9,$10,$88,$8A,$40,$85,$9D,$40,$07,$45,$23,$A9,$F0,$8D
+        .byte $40,$30,$83,$AC,$40,$09,$99,$8D,$56,$34,$A9,$66,$8D,$40,$10,$82
+        .byte $C4,$40,$05,$A2,$04,$A9,$F0,$21,$82,$CE,$40,$06,$A2,$20,$A9,$FF
+        .byte $21,$F0,$81,$D9,$40,$06,$A2,$FF,$A9,$0F,$21,$00,$81,$E3,$40,$05
+        .byte $A2,$00,$A9,$7F,$21,$80,$EC,$40,$83,$F9,$40,$81,$8B,$43,$09,$08
+        .byte $A9,$06,$8D,$05,$03,$4C,$3D,$58,$85,$69,$40,$01,$0A,$81,$9F,$40
+        .byte $01,$54,$80,$AE,$40,$81,$1C,$40,$05,$02,$A9,$99,$85,$00,$82,$C4
+        .byte $40,$09,$A9,$44,$48,$28,$A9,$50,$6D,$34,$12,$86,$14,$42,$06,$50
+        .byte $6D,$FF,$3F,$8D,$01,$84,$3A,$42,$04,$FF,$6D,$00,$02,$86,$2C,$42
+        .byte $04,$7E,$6D,$00,$01,$85,$84,$43,$01,$B0,$86,$F1,$41,$02,$45,$00
+        .byte $8F,$FB,$43,$02,$90,$80,$80,$F2,$41,$8B,$93,$43,$10,$5A,$8D,$81
+        .byte $01,$A9,$A5,$8D,$91,$01,$A9,$7F,$8D,$B1,$01,$A9,$3C,$80,$8A,$40
+        .byte $83,$5B,$43,$05,$80,$9A,$A0,$80,$68,$82,$66,$43,$05,$90,$9A,$A0
+        .byte $00,$68,$82,$70,$43,$01,$A0,$81,$3B,$44,$82,$7A,$43,$01,$B0,$82
+        .byte $3B,$44,$01,$03,$81,$72,$43,$81,$3B,$44,$85,$F7,$40,$87,$6F,$42
+        .byte $01,$45,$B3,$07,$43,$84,$8D,$41,$81,$44,$43,$01,$C3,$97,$49,$43
+        .byte $02,$FF,$41,$85,$65,$43,$02,$0F,$41,$85,$6F,$43,$02,$C3,$41,$85
+        .byte $79,$43,$02,$80,$41,$87,$83,$43,$02,$A9,$CF,$81,$02,$43,$01,$46
+        .byte $81,$00,$40,$04,$FF,$8D,$09,$03,$80,$2F,$40,$81,$1B,$41,$07,$A9
+        .byte $CB,$48,$28,$00,$E8,$8E,$80,$D0,$40,$81,$48,$44,$1E,$BA,$8E,$02
+        .byte $03,$AD,$30,$03,$8D,$40,$03,$AD,$31,$03,$8D,$41,$03,$AD,$32,$03
+        .byte $8D,$42,$03,$AD,$33,$03,$8D,$43,$03,$A9,$00,$83,$19,$40,$01,$20
+        .byte $81,$4F,$41,$02,$A9,$00,$81,$18,$45,$01,$08,$81,$66,$44,$09,$BA
+        .byte $8E,$03,$03,$AD,$10,$03,$8D,$06,$82,$49,$45,$06,$02,$8D,$20,$03
+        .byte $A9,$41,$83,$4F,$45,$80,$43,$41,$80,$4C,$41,$80,$3F,$45,$81,$47
+        .byte $45,$04,$00,$4C,$FE,$4D,$85,$88,$43,$89,$8B,$43,$01,$A4,$87,$18
+        .byte $44,$0E,$85,$30,$A9,$A5,$85,$10,$A9,$F0,$85,$80,$A9,$FF,$85,$40
+        .byte $81,$B5,$40,$05,$01,$A9,$66,$8D,$80,$84,$33,$44,$05,$20,$A9,$F0
+        .byte $35,$10,$85,$66,$43,$01,$35,$86,$6F,$43,$02,$35,$81,$85,$7A,$43
+        .byte $02,$35,$40,$89,$84,$43,$02,$00,$F0,$86,$F1,$41,$01,$47,$90,$FB
+        .byte $43,$01,$B0,$81,$0F,$44,$8B,$93,$45,$09,$A5,$85,$30,$A9,$AA,$85
+        .byte $10,$A9,$C3,$95,$AA,$45,$02,$FF,$55,$85,$C4,$45,$02,$0F,$55,$86
+        .byte $E2,$44,$01,$55,$85,$D8,$45,$02,$80,$55,$89,$E2,$45,$88,$6E,$44
+        .byte $01,$47,$BE,$07,$43,$01,$01,$81,$49,$43,$01,$02,$82,$9E,$41,$81
+        .byte $53,$43,$09,$CC,$8D,$40,$10,$A2,$04,$A9,$5A,$C1,$84,$65,$43,$80
+        .byte $D0,$46,$85,$6F,$43,$02,$80,$C1,$85,$79,$43,$02,$01,$C1,$8A,$83
+        .byte $43,$85,$FE,$44,$01,$48,$B3,$07,$43,$83,$A0,$43,$01,$25,$81,$44
+        .byte $43,$01,$0F,$92,$4E,$43,$02,$50,$01,$85,$65,$43,$02,$80,$01,$85
+        .byte $6F,$43,$02,$00,$01,$85,$79,$43,$02,$70,$01,$82,$F1,$46,$91,$83
+        .byte $45,$02,$97,$59,$85,$00,$41,$81,$37,$42,$82,$3C,$42,$02,$2D,$2A
+        .byte $87,$14,$42,$01,$2A,$87,$20,$42,$01,$2A,$82,$2C,$42,$01,$04,$83
+        .byte $BD,$47,$01,$03,$85,$52,$42,$03,$2A,$8D,$04,$84,$16,$42,$04,$FF
+        .byte $2A,$8D,$05,$88,$E5,$45,$01,$30,$86,$F1,$41,$01,$49,$90,$FB,$43
+        .byte $01,$F0,$81,$0F,$44,$94,$93,$47,$02,$B4,$6A,$87,$14,$42,$01,$6A
+        .byte $86,$20,$42,$02,$01,$6A,$83,$C2,$47,$82,$3D,$48,$86,$38,$42,$02
+        .byte $FF,$6A,$86,$D8,$47,$04,$FE,$6A,$8D,$05,$91,$65,$46,$01,$49,$84
+        .byte $00,$41,$82,$B3,$43,$83,$A0,$47,$01,$FF,$80,$50,$42,$83,$60,$42
+        .byte $01,$69,$80,$1D,$40,$84,$3A,$42,$03,$7F,$69,$01,$87,$CE,$43,$02
+        .byte $69,$01,$87,$C2,$47,$02,$69,$80,$83,$CD,$47,$83,$92,$48,$87,$D8
+        .byte $47,$01,$69,$87,$4F,$42,$02,$3F,$69,$82,$5B,$42,$82,$B8,$43,$05
+        .byte $10,$69,$20,$8D,$07,$88,$81,$47,$8A,$F9,$46,$01,$4A,$87,$99,$43
+        .byte $01,$35,$80,$A4,$43,$80,$A4,$40,$81,$1C,$40,$03,$21,$A9,$1E,$89
+        .byte $B3,$40,$86,$B3,$43,$06,$A2,$05,$A9,$50,$7D,$30,$86,$C0,$43,$80
+        .byte $6A,$43,$04,$50,$7D,$F0,$12,$85,$CE,$43,$80,$74,$43,$04,$FF,$7D
+        .byte $01,$20,$85,$2C,$42,$80,$7E,$43,$04,$7E,$7D,$FF,$3F,$83,$38,$42
+        .byte $82,$41,$49,$06,$1E,$7D,$F0,$FF,$8D,$04,$8A,$EE,$48,$8E,$86,$45
+        .byte $02,$6B,$5A,$85,$69,$40,$01,$80,$82,$C1,$46,$89,$AC,$43,$83,$1C
+        .byte $44,$01,$ED,$88,$BF,$43,$04,$25,$ED,$FF,$3F,$86,$20,$42,$04,$33
+        .byte $ED,$00,$02,$87,$C2,$47,$03,$ED,$00,$01,$8A,$E3,$45,$01,$D0,$86
+        .byte $F1,$41,$01,$4B,$90,$FB,$43,$01,$30,$81,$0F,$44,$8B,$93,$49,$09
+        .byte $0A,$85,$30,$A9,$25,$85,$10,$A9,$0F,$91,$AE,$45,$02,$50,$15,$85
+        .byte $C4,$45,$02,$80,$15,$86,$6A,$47,$01,$15,$85,$D8,$45,$02,$70,$15
+        .byte $89,$62,$46,$8C,$6A,$46,$01,$4B,$AA,$07,$49,$05,$A0,$05,$A9,$50
+        .byte $79,$87,$39,$49,$02,$A0,$20,$80,$A9,$4A,$87,$48,$49,$80,$DD,$40
+        .byte $02,$FF,$79,$87,$57,$49,$80,$E7,$40,$02,$7E,$79,$85,$66,$49,$82
+        .byte $B4,$4A,$02,$1E,$79,$95,$75,$49,$02,$A9,$CD,$81,$02,$43,$01,$4C
+        .byte $BE,$07,$43,$01,$7F,$91,$4E,$43,$01,$A1,$84,$65,$43,$01,$A1,$84
+        .byte $6F,$43,$01,$A1,$84,$79,$43,$01,$A1,$80,$7E,$47,$9B,$79,$49,$02
+        .byte $D2,$5A,$8D,$99,$45,$09,$01,$85,$80,$A9,$02,$85,$40,$A9,$33,$81
+        .byte $20,$43,$01,$CC,$80,$B7,$45,$81,$D8,$46,$01,$D5,$82,$C4,$45,$82
+        .byte $BA,$4B,$86,$DD,$46,$01,$D5,$85,$D8,$45,$02,$01,$D5,$90,$5E,$4A
+        .byte $01,$10,$86,$F1,$41,$01,$4D,$81,$8B,$43,$01,$EA,$82,$3A,$40,$03
+        .byte $4C,$8D,$53,$84,$EA,$49,$81,$0F,$44,$8B,$93,$4B,$07,$0A,$85,$00
+        .byte $A9,$54,$85,$FF,$81,$A8,$4B,$88,$B3,$43,$02,$65,$00,$87,$C1,$43
+        .byte $02,$65,$FF,$87,$CE,$43,$02,$65,$80,$87,$DB,$43,$02,$65,$7F,$86
+        .byte $77,$4B,$90,$66,$4A,$01,$4D,$86,$99,$49,$80,$A4,$40,$81,$A5,$49
+        .byte $03,$21,$A9,$14,$8F,$1F,$49,$01,$45,$82,$32,$49,$02,$5A,$FD,$8A
+        .byte $39,$49,$02,$25,$FD,$81,$48,$49,$84,$3D,$49,$06,$FF,$A9,$33,$FD
+        .byte $01,$20,$85,$C2,$47,$81,$F1,$44,$01,$FD,$81,$66,$49,$87,$3D,$49
+        .byte $01,$FD,$8B,$75,$49,$8D,$F1,$4A,$01,$4F,$81,$02,$43,$01,$4E,$A3
+        .byte $7A,$4C,$82,$A5,$4A,$02,$5A,$F9,$8A,$AC,$4A,$02,$25,$F9,$85,$B6
+        .byte $4C,$82,$C3,$4A,$02,$33,$F9,$87,$C5,$4C,$81,$D7,$41,$01,$F9,$81
+        .byte $D4,$4C,$87,$B0,$4A,$01,$F9,$8B,$E3,$4C,$96,$7E,$49,$02,$6A,$5B
+        .byte $86,$19,$44,$81,$10,$49,$01,$A5,$85,$15,$49,$83,$BF,$46,$03,$1C
+        .byte $85,$10,$81,$B0,$4B,$03,$12,$A9,$CC,$80,$BC,$40,$81,$A2,$4C,$03
+        .byte $DD,$30,$12,$85,$D4,$46,$03,$DD,$F0,$12,$85,$DE,$46,$03,$DD,$01
+        .byte $20,$85,$E8,$46,$01,$DD,$81,$66,$49,$82,$68,$43,$02,$3C,$DD,$89
+        .byte $75,$49,$0C,$E8,$8E,$09,$03,$A9,$04,$8D,$0A,$03,$4C,$83,$45,$81
+        .byte $ED,$4B,$81,$0F,$44,$83,$93,$4D,$B1,$69,$40,$81,$A0,$43,$8A,$12
+        .byte $49,$8E,$B3,$40,$87,$9E,$4A,$80,$5C,$47,$02,$71,$20,$89,$AE,$4A
+        .byte $02,$71,$22,$89,$BD,$4A,$02,$71,$FF,$89,$CC,$4A,$02,$71,$80,$89
+        .byte $DB,$4A,$01,$71,$82,$F6,$40,$88,$66,$40,$01,$2D,$81,$9F,$40,$01
+        .byte $52,$81,$AE,$40,$01,$80,$81,$AC,$43,$01,$3F,$80,$8A,$40,$81,$AF
+        .byte $43,$81,$3C,$42,$03,$2E,$34,$12,$82,$17,$42,$03,$2E,$FF,$3F,$82
+        .byte $3B,$42,$03,$2E,$00,$02,$83,$E3,$4E,$02,$00,$01,$82,$FA,$40,$03
+        .byte $08,$68,$40,$B1,$69,$40,$89,$81,$4C,$8E,$5E,$4E,$87,$26,$4D,$80
+        .byte $CF,$46,$01,$F1,$89,$7D,$4E,$03,$25,$F1,$22,$89,$45,$4D,$02,$F1
+        .byte $FF,$89,$54,$4D,$02,$F1,$80,$89,$63,$4D,$01,$F1,$82,$B5,$4E,$B8
+        .byte $66,$40,$92,$A4,$4D,$01,$EE,$81,$B7,$40,$01,$22,$81,$BC,$40,$01
+        .byte $88,$80,$C1,$40,$81,$5D,$4F,$01,$D1,$84,$CE,$40,$80,$FF,$4F,$85
+        .byte $D8,$40,$02,$80,$D1,$85,$E2,$40,$02,$01,$D1,$86,$EC,$40,$01,$D1
+        .byte $B9,$9A,$4F,$84,$3D,$47,$80,$A4,$40,$83,$47,$47,$01,$0C,$96,$B3
+        .byte $40,$02,$50,$11,$85,$CE,$40,$02,$80,$11,$85,$D8,$40,$02,$00,$11
+        .byte $85,$E2,$40,$02,$70,$11,$85,$EC,$40,$02,$30,$11,$8C,$B5,$4E,$84
+        .byte $9D,$40,$81,$AE,$40,$01,$7F,$80,$D5,$4E,$86,$AF,$43,$01,$AD,$83
+        .byte $BF,$43,$01,$AD,$83,$CC,$43,$01,$AD,$83,$D9,$43,$01,$AD,$86,$E6
+        .byte $43,$08,$8D,$30,$03,$8E,$31,$03,$8C,$32,$81,$2A,$41,$22,$33,$03
+        .byte $EE,$10,$03,$AD,$20,$03,$F0,$13,$C9,$02,$F0,$0C,$AD,$10,$03,$C9
+        .byte $02,$F0,$08,$00,$EA,$4C,$29,$51,$20,$2F,$51,$A9,$7F,$38,$D8,$78
+        .byte $81,$AF,$45,$03,$21,$03,$60,$B9,$07,$47,$01,$54,$85,$B7,$46,$87
+        .byte $51,$43,$86,$2B,$49,$81,$5B,$47,$02,$61,$20,$89,$3B,$49,$02,$61
+        .byte $F0,$89,$4A,$49,$02,$61,$00,$89,$59,$49,$01,$61,$85,$83,$43,$8A
+        .byte $99,$47,$02,$2D,$0A,$82,$14,$42,$02,$81,$0A,$82,$20,$42,$02,$40
+        .byte $0A,$82,$2C,$42,$02,$80,$0A,$85,$84,$43,$01,$50,$86,$F1,$41,$01
+        .byte $53,$85,$00,$41,$81,$76,$49,$85,$02,$42,$80,$77,$45,$03,$5A,$C9
+        .byte $5A,$82,$14,$42,$03,$5A,$C9,$A5,$82,$20,$42,$02,$80,$C9,$83,$2B
+        .byte $42,$03,$01,$C9,$02,$82,$38,$42,$03,$00,$C9,$80,$82,$44,$42,$02
+        .byte $FF,$C9,$83,$4F,$42,$03,$00,$C9,$00,$87,$E0,$48,$02,$C9,$10,$81
+        .byte $68,$42,$02,$A9,$4C,$81,$1A,$42,$04,$C9,$60,$8D,$08,$92,$5F,$4C
+        .byte $99,$F5,$51,$04,$A2,$5A,$E0,$5A,$81,$1C,$45,$80,$90,$52,$02,$A5
+        .byte $8E,$81,$71,$43,$04,$80,$E0,$01,$8E,$81,$7B,$43,$04,$01,$E0,$02
+        .byte $8E,$81,$5E,$44,$05,$00,$E0,$80,$8E,$04,$81,$72,$43,$04,$E0,$00
+        .byte $8E,$05,$81,$AE,$52,$80,$BA,$52,$84,$E1,$48,$05,$A2,$10,$E0,$10
+        .byte $8E,$84,$52,$52,$80,$B0,$52,$02,$60,$8E,$8C,$5E,$52,$92,$EC,$4C
+        .byte $01,$8F,$81,$02,$43,$01,$54,$93,$FB,$51,$05,$A0,$5A,$C0,$5A,$8C
+        .byte $81,$D0,$40,$04,$5A,$C0,$A5,$8C,$81,$DA,$40,$04,$80,$C0,$01,$8C
+        .byte $81,$E4,$40,$04,$01,$C0,$02,$8C,$81,$EE,$40,$03,$00,$C0,$80,$81
+        .byte $28,$41,$06,$A0,$FF,$C0,$00,$8C,$05,$81,$3B,$53,$80,$47,$53,$84
+        .byte $E1,$48,$05,$A0,$10,$C0,$10,$8C,$84,$52,$52,$80,$3D,$53,$02,$60
+        .byte $8C,$83,$5E,$52,$83,$07,$45,$02,$EE,$01,$82,$16,$45,$01,$EA,$82
+        .byte $1C,$40,$02,$A2,$EF,$82,$4C,$45,$03,$4C,$FE,$4B,$80,$66,$40,$84
+        .byte $90,$43,$02,$D1,$5B,$8E,$C2,$50,$81,$A7,$40,$03,$02,$A9,$FF,$89
+        .byte $D5,$50,$03,$A9,$F0,$2D,$84,$BF,$43,$02,$FF,$2D,$84,$CC,$43,$02
+        .byte $0F,$2D,$84,$D9,$43,$04,$7F,$2D,$00,$01,$90,$77,$4B,$01,$70,$86
+        .byte $F1,$41,$01,$55,$90,$FB,$43,$01,$50,$81,$0F,$44,$8A,$93,$53,$84
+        .byte $8D,$41,$81,$AE,$40,$01,$C3,$8F,$AC,$53,$02,$FF,$4D,$84,$BF,$43
+        .byte $02,$0F,$4D,$84,$CC,$43,$02,$C3,$4D,$84,$D9,$43,$04,$80,$4D,$00
+        .byte $01,$99,$5D,$4C,$01,$55,$88,$99,$4D,$9B,$A1,$40,$83,$5B,$43,$04
+        .byte $05,$A9,$F0,$3D,$86,$C7,$4D,$02,$FF,$3D,$86,$D2,$4D,$02,$0F,$3D
+        .byte $86,$DD,$4D,$02,$7F,$3D,$87,$E8,$4D,$01,$3D,$81,$75,$49,$87,$6B
+        .byte $53,$03,$48,$28,$18,$80,$30,$52,$82,$E7,$54,$01,$01,$82,$E7,$54
+        .byte $01,$FE,$80,$E7,$54,$81,$FC,$42,$83,$00,$45,$01,$56,$AB,$7A,$54
+        .byte $80,$A7,$4A,$04,$F0,$39,$30,$12,$85,$CF,$40,$03,$39,$F0,$12,$85
+        .byte $D9,$40,$03,$39,$01,$20,$85,$E3,$40,$03,$39,$FF,$3F,$85,$ED,$40
+        .byte $01,$39,$81,$D9,$54,$8C,$BF,$51,$02,$F9,$01,$81,$46,$41,$0E,$00
+        .byte $59,$A2,$FD,$9A,$20,$11,$59,$A2,$FA,$9A,$4C,$FE,$55,$87,$8D,$53
+        .byte $02,$38,$5C,$A6,$99,$4D,$81,$2F,$4D,$01,$D9,$85,$3A,$55,$80,$C4
+        .byte $55,$86,$45,$55,$02,$80,$D9,$86,$50,$55,$02,$01,$D9,$87,$5B,$55
+        .byte $01,$D9,$88,$75,$49,$06,$20,$22,$59,$4C,$8D,$55,$88,$E6,$53,$81
+        .byte $0F,$44,$83,$93,$55,$B4,$07,$43,$01,$80,$81,$44,$43,$01,$33,$8A
+        .byte $77,$51,$86,$99,$4C,$81,$CE,$46,$01,$E1,$89,$92,$51,$03,$25,$E1
+        .byte $F0,$89,$B8,$4C,$02,$E1,$00,$89,$C7,$4C,$01,$E1,$85,$BC,$51,$89
+        .byte $19,$4A,$01,$54,$83,$A6,$4B,$87,$B0,$45,$84,$2B,$49,$83,$41,$49
+        .byte $02,$75,$10,$89,$3B,$49,$01,$75,$8A,$A0,$51,$02,$75,$81,$89,$59
+        .byte $49,$01,$75,$85,$E2,$45,$01,$08,$83,$00,$4C,$02,$7B,$6B,$87,$19
+        .byte $54,$01,$35,$8F,$91,$41,$91,$97,$54,$02,$FF,$5D,$86,$C7,$4D,$02
+        .byte $0F,$5D,$86,$D2,$4D,$02,$C3,$5D,$86,$DD,$4D,$02,$80,$5D,$81,$E8
+        .byte $4D,$84,$40,$57,$86,$66,$55,$9A,$09,$57,$91,$24,$55,$02,$FF,$59
+        .byte $86,$3A,$55,$02,$0F,$59,$86,$45,$55,$02,$C3,$59,$86,$50,$55,$02
+        .byte $80,$59,$81,$5B,$55,$84,$A8,$57,$86,$D9,$54,$84,$4A,$45,$03,$90
+        .byte $09,$08,$83,$0F,$40,$03,$F1,$57,$08,$83,$1C,$40,$01,$CF,$81,$DE
+        .byte $57,$84,$00,$57,$03,$06,$58,$08,$82,$2D,$40,$82,$00,$43,$03,$16
+        .byte $58,$08,$83,$61,$40,$04,$21,$58,$90,$F5,$80,$F2,$41,$83,$10,$58
+        .byte $02,$A9,$01,$83,$DE,$57,$06,$04,$8D,$03,$03,$4C,$36,$81,$FF,$57
+        .byte $80,$A2,$47,$82,$86,$53,$02,$F0,$41,$83,$66,$40,$81,$F1,$54,$01
+        .byte $B0,$85,$E1,$57,$02,$58,$58,$82,$EB,$57,$82,$05,$58,$01,$B0,$85
+        .byte $F6,$57,$01,$6D,$84,$FF,$57,$82,$00,$45,$01,$7D,$85,$0C,$58,$03
+        .byte $88,$58,$B0,$81,$17,$58,$83,$77,$58,$81,$4D,$45,$01,$B0,$85,$26
+        .byte $58,$01,$9D,$84,$2F,$58,$81,$F1,$54,$03,$4C,$F0,$43,$8A,$BF,$50
+        .byte $01,$35,$8A,$B2,$42,$90,$97,$54,$01,$BD,$85,$C7,$4D,$01,$BD,$85
+        .byte $D2,$4D,$01,$BD,$85,$DD,$4D,$01,$BD,$85,$E8,$4D,$01,$BD,$86,$75
+        .byte $49,$80,$17,$40,$01,$20,$80,$14,$41,$84,$1A,$40,$07,$4C,$81,$55
+        .byte $08,$68,$8D,$21,$80,$14,$41,$84,$38,$40,$02,$4C,$87,$81,$10,$59
+        .byte $01,$22,$80,$14,$41,$85,$5F,$40,$01,$01,$82,$06,$55,$04,$02,$48
+        .byte $28,$F0,$85,$E1,$57,$02,$4B,$59,$83,$EB,$57,$81,$00,$4B,$01,$F0
+        .byte $85,$F6,$57,$02,$60,$59,$88,$67,$58,$02,$70,$59,$84,$0D,$58,$03
+        .byte $7B,$59,$F0,$81,$17,$58,$83,$6A,$59,$81,$4D,$45,$01,$F0,$85,$26
+        .byte $58,$02,$90,$59,$83,$30,$58,$81,$36,$59,$03,$4C,$F0,$45,$80,$A0
+        .byte $56,$88,$07,$49,$8A,$6A,$50,$91,$97,$54,$02,$50,$1D,$86,$C7,$4D
+        .byte $02,$80,$1D,$86,$D2,$4D,$02,$00,$1D,$86,$DD,$4D,$02,$70,$1D,$86
+        .byte $E8,$4D,$02,$30,$1D,$87,$75,$49,$09,$20,$00,$5B,$EE,$09,$03,$4C
+        .byte $56,$41,$81,$00,$40,$04,$80,$48,$28,$30,$85,$E1,$57,$02,$1F,$5A
+        .byte $83,$EB,$57,$81,$00,$4D,$01,$30,$85,$F6,$57,$02,$34,$5A,$88,$67
+        .byte $58,$02,$44,$5A,$84,$0D,$58,$03,$4F,$5A,$30,$81,$17,$58,$83,$3E
+        .byte $5A,$81,$4D,$45,$01,$30,$85,$26,$58,$02,$64,$5A,$83,$30,$58,$81
+        .byte $0A,$5A,$03,$4C,$F0,$47,$87,$D6,$57,$01,$D0,$85,$E1,$57,$02,$86
+        .byte $5A,$87,$EB,$57,$01,$D0,$85,$F6,$57,$01,$9B,$84,$2D,$5A,$82,$00
+        .byte $4B,$01,$AB,$85,$3A,$5A,$03,$B6,$5A,$D0,$81,$17,$58,$83,$A5,$5A
+        .byte $81,$36,$59,$01,$D0,$85,$26,$58,$02,$CB,$5A,$89,$30,$58,$01,$49
+        .byte $87,$C1,$51,$83,$5B,$43,$02,$5B,$CA,$82,$94,$52,$02,$00,$CA,$82
+        .byte $9C,$52,$02,$01,$CA,$82,$A4,$52,$03,$80,$CA,$8E,$83,$85,$43,$80
+        .byte $91,$43,$03,$0A,$03,$60,$84,$4A,$45,$01,$10,$85,$E1,$57,$02,$1E
+        .byte $5B,$87,$EB,$57,$01,$10,$85,$F6,$57,$02,$33,$5B,$83,$00,$58,$82
+        .byte $00,$4D,$02,$43,$5B,$84,$0D,$58,$03,$4E,$5B,$10,$81,$17,$58,$83
+        .byte $3D,$5B,$81,$0A,$5A,$01,$10,$85,$26,$58,$02,$63,$5B,$89,$30,$58
+        .byte $01,$4B,$87,$D6,$57,$01,$50,$85,$E1,$57,$01,$85,$88,$17,$5B,$01
+        .byte $50,$85,$F6,$57,$01,$9A,$84,$2C,$5B,$82,$00,$53,$01,$AA,$85,$39
+        .byte $5B,$03,$B5,$5B,$50,$85,$17,$58,$04,$B5,$5B,$A9,$40,$80,$72,$5B
+        .byte $85,$26,$58,$01,$CA,$8A,$5C,$5B,$01,$51,$83,$66,$40,$81,$B5,$5B
+        .byte $01,$70,$85,$E1,$57,$01,$EC,$83,$17,$5B,$82,$99,$5B,$01,$70,$85
+        .byte $F6,$57,$02,$01,$5C,$88,$67,$58,$02,$11,$5C,$84,$0D,$58,$03,$1C
+        .byte $5C,$70,$81,$17,$58,$83,$0B,$5C,$81,$4D,$45,$01,$70,$85,$26,$58
+        .byte $02,$31,$5C,$83,$30,$58,$81,$B5,$5B,$03,$4C,$F0,$53,$A9,$97,$59
+        .byte $81,$A7,$4A,$01,$19,$86,$3A,$55,$02,$80,$19,$86,$45,$55,$02,$00
+        .byte $19,$86,$50,$55,$02,$70,$19,$86,$5B,$55,$04,$30,$19,$F0,$FF,$B8
+        .byte $9B,$4F,$81,$AF,$53,$01,$21,$81,$5D,$4F,$02,$91,$20,$81,$D2,$40
+        .byte $03,$A5,$91,$22,$82,$A0,$50,$02,$91,$FF,$82,$E6,$40,$02,$91,$80
+        .byte $82,$F0,$40,$02,$91,$82,$84,$87,$43,$80,$1C,$40,$34,$10,$03,$60
+        .byte $60,$08,$68,$8D,$0D,$03,$60,$A9,$01,$8D,$11,$03,$20,$1B,$5D,$A9
+        .byte $05,$8D,$15,$03,$60,$A9,$02,$8D,$12,$03,$20,$29,$5D,$A9,$04,$8D
+        .byte $14,$03,$60,$A9,$03,$8D,$13,$03,$60,$EE,$06,$03,$60,$A9,$07,$8D
+        .byte $0B,$87,$33,$51,$01,$2D,$81,$10,$49,$01,$52,$80,$A4,$40,$81,$CE
+        .byte $4E,$03,$21,$A9,$3F,$81,$AE,$40,$01,$9E,$89,$B3,$40,$82,$4E,$49
+        .byte $04,$05,$3E,$30,$12,$84,$3E,$49,$03,$3E,$F0,$12,$84,$4D,$49,$03
+        .byte $3E,$01,$20,$84,$5C,$49,$01,$3E,$82,$E9,$4E,$83,$6E,$5D,$01,$FF
+        .byte $89,$B9,$4E,$01,$B4,$81,$10,$49,$01,$4A,$86,$15,$49,$01,$FE,$81
+        .byte $AE,$40,$01,$78,$8F,$56,$5D,$01,$7E,$86,$69,$5D,$01,$7E,$86,$73
+        .byte $5D,$03,$7E,$01,$20,$84,$CA,$4C,$03,$7E,$FF,$3F,$85,$C9,$5D,$83
+        .byte $91,$5D,$B4,$07,$43,$01,$FF,$80,$49,$43,$81,$CE,$46,$02,$81,$20
+        .byte $81,$69,$43,$03,$A5,$81,$F0,$82,$6E,$47,$02,$81,$00,$82,$7D,$43
+        .byte $03,$81,$80,$08,$A9,$A4,$58,$03,$A0,$05,$B9,$85,$3A,$55,$01,$B9
+        .byte $85,$45,$55,$01,$B9,$85,$50,$55,$01,$B9,$85,$5B,$55,$01,$B9,$86
+        .byte $66,$55,$A6,$39,$5D,$17,$A2,$05,$1E,$30,$12,$08,$A2,$20,$1E,$F0
+        .byte $12,$08,$A2,$FF,$1E,$01,$20,$08,$A2,$00,$1E,$FF,$3F,$81,$D6,$5E
+        .byte $83,$91,$5D,$8C,$F2,$4A,$01,$E2,$81,$2F,$40,$02,$44,$61,$A8,$4F
+        .byte $5E,$04,$BE,$30,$12,$8E,$82,$D0,$40,$04,$BE,$F0,$12,$8E,$82,$DA
+        .byte $40,$04,$BE,$01,$20,$8E,$82,$E4,$40,$05,$BE,$FF,$3F,$8E,$03,$83
+        .byte $38,$5F,$01,$FF,$81,$B4,$52,$AB,$A4,$58,$04,$BC,$30,$12,$8C,$82
+        .byte $67,$43,$04,$BC,$F0,$12,$8C,$82,$71,$43,$04,$BC,$01,$20,$8C,$82
+        .byte $7B,$43,$05,$BC,$FF,$3F,$8C,$03,$83,$91,$5F,$02,$FF,$8C,$8B,$B7
+        .byte $4E,$01,$C0,$80,$9F,$40,$82,$4F,$5D,$81,$49,$40,$03,$02,$A9,$80
+        .byte $85,$D5,$4E,$02,$01,$2C,$85,$C0,$53,$01,$2C,$84,$CC,$43,$02,$40
+        .byte $2C,$85,$52,$54,$01,$2C,$86,$E6,$43,$81,$16,$59,$81,$11,$59,$80
+        .byte $19,$59,$8B,$02,$5F,$01,$80,$81,$B6,$4D,$89,$B4,$56,$86,$99,$4C
+        .byte $81,$D8,$46,$01,$F5,$89,$CE,$56,$02,$25,$F5,$8A,$7F,$56,$02,$F5
+        .byte $81,$89,$C7,$4C,$02,$F5,$40,$8C,$BD,$51,$01,$59,$81,$10,$49,$01
+        .byte $7F,$80,$A4,$40,$82,$D2,$5C,$02,$A9,$7E,$81,$AE,$40,$01,$3B,$8B
+        .byte $C5,$5E,$01,$FE,$82,$D4,$5E,$01,$FE,$82,$DA,$5E,$01,$FE,$82,$E0
+        .byte $5E,$01,$FE,$82,$E6,$5E,$01,$FE,$90,$91,$5D,$01,$FF,$98,$A5,$5D
+        .byte $03,$A2,$05,$5E,$82,$D4,$5E,$01,$5E,$82,$DA,$5E,$01,$5E,$82,$E0
+        .byte $5E,$01,$5E,$82,$E6,$5E,$01,$5E,$85,$EC,$5E,$81,$27,$59,$81,$22
+        .byte $59,$84,$60,$40,$02,$57,$61,$86,$00,$41,$81,$5E,$40,$06,$61,$48
+        .byte $A9,$2B,$48,$60,$83,$0F,$40,$02,$3A,$61,$81,$05,$59,$82,$00,$59
+        .byte $83,$7E,$53,$04,$FE,$9A,$A9,$5F,$81,$08,$40,$01,$60,$81,$AC,$40
+        .byte $03,$01,$A9,$60,$80,$4B,$40,$80,$3A,$61,$80,$23,$61,$8B,$63,$40
+        .byte $09,$2D,$85,$30,$A9,$52,$85,$10,$A9,$80,$81,$8F,$40,$89,$AE,$45
+        .byte $83,$6C,$49,$02,$36,$10,$84,$3E,$49,$02,$36,$F0,$84,$4D,$49,$02
+        .byte $36,$81,$84,$5C,$49,$02,$36,$40,$8A,$93,$5D,$80,$A2,$45,$01,$4A
+        .byte $84,$A6,$4B,$01,$FE,$8F,$6F,$61,$01,$76,$85,$82,$61,$01,$76,$85
+        .byte $8B,$61,$02,$76,$81,$84,$CA,$4C,$01,$76,$8A,$9D,$61,$03,$80,$85
+        .byte $FF,$81,$1C,$60,$88,$AE,$49,$01,$E5,$87,$38,$4C,$03,$25,$E5,$FF
+        .byte $87,$C9,$49,$02,$E5,$80,$87,$C2,$47,$01,$E5,$80,$5C,$4C,$90,$BD
+        .byte $50,$86,$A7,$43,$01,$02,$85,$D5,$4E,$02,$5A,$CD,$83,$BF,$43,$80
+        .byte $50,$62,$84,$CC,$43,$02,$80,$CD,$84,$D9,$43,$04,$01,$CD,$00,$01
+        .byte $A3,$2A,$62,$05,$A2,$5A,$EC,$34,$12,$83,$94,$52,$03,$EC,$FF,$3F
+        .byte $83,$9C,$52,$03,$EC,$00,$02,$83,$A4,$52,$04,$EC,$00,$01,$8E,$A2
+        .byte $2B,$62,$05,$A0,$5A,$CC,$34,$12,$83,$21,$53,$03,$CC,$FF,$3F,$83
+        .byte $29,$53,$03,$CC,$00,$02,$83,$31,$53,$04,$CC,$00,$01,$8C,$8A,$9D
+        .byte $56,$84,$3D,$47,$81,$AE,$40,$01,$0F,$8A,$B1,$53,$02,$50,$0D,$84
+        .byte $BF,$43,$02,$80,$0D,$84,$CC,$43,$02,$00,$0D,$84,$D9,$43,$02,$70
+        .byte $0D,$8E,$6E,$62,$01,$5B,$80,$10,$49,$82,$18,$49,$83,$A0,$49,$01
+        .byte $3D,$8B,$C5,$5E,$01,$DE,$82,$D4,$5E,$01,$DE,$82,$DA,$5E,$01,$DE
+        .byte $82,$E0,$5E,$01,$DE,$82,$E6,$5E,$01,$DE,$83,$91,$5D,$8D,$99,$45
+        .byte $01,$7F,$90,$AE,$45,$01,$B5,$84,$C4,$45,$01,$B5,$84,$6F,$43,$01
+        .byte $B5,$84,$D8,$45,$01,$B5,$81,$62,$60,$A3,$8A,$63,$04,$A0,$20,$B6
+        .byte $10,$83,$36,$5F,$02,$B6,$F0,$83,$3F,$5F,$02,$B6,$81,$83,$48,$5F
+        .byte $02,$B6,$40,$80,$B6,$62,$A5,$8A,$63,$02,$B4,$10,$83,$8F,$5F,$02
+        .byte $B4,$F0,$83,$98,$5F,$02,$B4,$81,$83,$A1,$5F,$02,$B4,$40,$8C,$FC
+        .byte $62,$01,$B4,$81,$9F,$40,$01,$4A,$86,$A7,$43,$01,$FE,$88,$D5,$4E
+        .byte $01,$6E,$84,$E1,$4E,$01,$6E,$84,$E9,$4E,$03,$6E,$00,$02,$84,$8B
+        .byte $64,$01,$01,$8B,$8A,$63,$05,$00,$A9,$A5,$85,$FF,$84,$A8,$45,$01
+        .byte $7F,$84,$B8,$53,$01,$25,$83,$38,$4C,$02,$FF,$25,$83,$44,$4C,$02
+        .byte $0F,$25,$83,$50,$4C,$02,$7F,$25,$8D,$29,$62,$03,$A5,$85,$00,$80
+        .byte $24,$46,$80,$CE,$41,$89,$B0,$64,$02,$FF,$45,$83,$38,$4C,$02,$0F
+        .byte $45,$83,$44,$4C,$02,$C3,$45,$83,$50,$4C,$02,$80,$45,$8D,$29,$62
+        .byte $1B,$48,$8D,$10,$04,$A9,$65,$8D,$11,$04,$A9,$40,$8D,$FF,$04,$A9
+        .byte $C5,$8D,$00,$04,$A9,$C6,$8D,$00,$05,$6C,$10,$04,$83,$0F,$40,$02
+        .byte $4E,$65,$83,$EB,$57,$03,$6C,$FF,$04,$83,$2D,$40,$02,$59,$65,$9F
+        .byte $BF,$50,$01,$AE,$83,$99,$62,$01,$AE,$83,$A2,$62,$01,$AE,$83,$AB
+        .byte $62,$01,$AE,$81,$B4,$62,$A1,$BD,$50,$01,$AC,$83,$DF,$62,$01,$AC
+        .byte $83,$E8,$62,$01,$AC,$83,$F1,$62,$01,$AC,$83,$FA,$62,$8C,$D2,$5A
+        .byte $83,$02,$52,$02,$F0,$29,$83,$14,$52,$02,$FF,$29,$83,$1C,$52,$03
+        .byte $0F,$29,$F0,$83,$D4,$53,$01,$29,$83,$37,$42,$05,$AA,$29,$55,$8D
+        .byte $04,$94,$D3,$65,$03,$FF,$49,$A5,$83,$42,$54,$02,$49,$AA,$83,$4B
+        .byte $54,$02,$49,$C3,$83,$E1,$51,$01,$49,$82,$37,$42,$80,$25,$66,$85
+        .byte $67,$55,$88,$19,$4C,$80,$24,$4A,$80,$DE,$40,$85,$B4,$64,$02,$50
+        .byte $05,$83,$38,$4C,$02,$80,$05,$83,$44,$4C,$02,$00,$05,$83,$50,$4C
+        .byte $02,$70,$05,$8D,$29,$62,$12,$C0,$85,$00,$A9,$3F,$85,$FF,$A9,$40
+        .byte $85,$80,$A9,$80,$85,$7F,$A9,$01,$24,$84,$BE,$64,$01,$24,$83,$44
+        .byte $4C,$02,$40,$24,$84,$0D,$65,$01,$24,$81,$29,$62,$90,$9B,$64,$84
+        .byte $A8,$4B,$04,$7F,$A9,$5A,$C5,$82,$38,$4C,$80,$DC,$66,$83,$44,$4C
+        .byte $02,$80,$C5,$83,$50,$4C,$02,$01,$C5,$9C,$BD,$66,$04,$A2,$5A,$E4
+        .byte $00,$83,$94,$52,$02,$E4,$FF,$83,$9C,$52,$02,$E4,$80,$83,$A4,$52
+        .byte $03,$E4,$7F,$8E,$9A,$BF,$66,$04,$A0,$5A,$C4,$00,$83,$21,$53,$02
+        .byte $C4,$FF,$83,$29,$53,$02,$C4,$80,$83,$31,$53,$02,$C4,$7F,$81,$FC
+        .byte $62,$A1,$57,$61,$05,$A2,$20,$16,$10,$08,$80,$94,$67,$81,$3C,$5E
+        .byte $06,$16,$81,$08,$A2,$00,$16,$8A,$9D,$61,$07,$59,$85,$30,$A9,$7F
+        .byte $85,$10,$82,$8D,$40,$01,$7E,$8B,$88,$67,$01,$F6,$81,$97,$67,$01
+        .byte $F6,$81,$3C,$5E,$01,$F6,$81,$A1,$67,$01,$F6,$8E,$9D,$61,$01,$FF
+        .byte $91,$AF,$61,$03,$A2,$20,$56,$81,$97,$67,$01,$56,$81,$3C,$5E,$01
+        .byte $56,$81,$A1,$67,$02,$56,$40,$8E,$D4,$65,$02,$50,$09,$83,$D2,$51
+        .byte $03,$80,$09,$25,$83,$30,$63,$01,$09,$83,$AE,$51,$03,$70,$09,$0F
+        .byte $83,$05,$66,$01,$09,$8C,$0C,$66,$82,$D2,$5C,$81,$A2,$4C,$01,$9D
+        .byte $82,$D4,$5E,$03,$A9,$A5,$9D,$82,$DA,$5E,$03,$A9,$00,$9D,$82,$E0
+        .byte $5E,$03,$A9,$7F,$9D,$82,$E6,$5E,$05,$A9,$3C,$9D,$F0,$FF,$8D,$4E
+        .byte $68,$81,$2F,$4D,$03,$99,$30,$12,$82,$DD,$5C,$03,$99,$F0,$12,$82
+        .byte $A0,$50,$03,$99,$01,$20,$82,$E6,$40,$03,$99,$FF,$3F,$82,$F0,$40
+        .byte $01,$99,$80,$83,$68,$8D,$D2,$5A,$05,$5A,$9A,$A0,$80,$BA,$82,$94
+        .byte $52,$01,$A5,$80,$50,$40,$80,$15,$41,$81,$7C,$43,$81,$CE,$68,$82
+        .byte $A4,$52,$01,$7F,$82,$CE,$68,$8D,$6D,$67,$05,$00,$A9,$52,$85,$FF
+        .byte $84,$69,$61,$01,$7F,$81,$3C,$42,$02,$26,$00,$82,$17,$42,$02,$26
+        .byte $FF,$82,$3B,$42,$02,$26,$80,$83,$14,$69,$01,$7F,$8B,$9E,$61,$03
+        .byte $00,$A9,$4A,$84,$26,$4C,$01,$FE,$83,$0C,$69,$01,$66,$83,$13,$69
+        .byte $01,$66,$83,$1A,$69,$02,$66,$80,$83,$51,$69,$8A,$28,$69,$03,$5B
+        .byte $85,$30,$82,$A8,$4B,$01,$80,$8B,$88,$67,$01,$D6,$81,$97,$67,$01
+        .byte $D6,$81,$3C,$5E,$01,$D6,$81,$A1,$67,$02,$D6,$40,$91,$9B,$64,$01
+        .byte $7F,$84,$B4,$64,$01,$A5,$82,$38,$4C,$01,$A5,$82,$44,$4C,$01,$A5
+        .byte $82,$50,$4C,$01,$A5,$81,$BD,$66,$99,$93,$69,$01,$A6,$82,$19,$67
+        .byte $01,$A6,$82,$21,$67,$01,$A6,$82,$29,$67,$03,$A6,$7F,$8E,$9B,$C4
+        .byte $69,$01,$A4,$82,$53,$67,$01,$A4,$82,$5B,$67,$01,$A4,$82,$63,$67
+        .byte $02,$A4,$7F,$91,$D1,$65,$04,$5A,$A0,$80,$AA,$81,$1C,$45,$06,$A9
+        .byte $A5,$A0,$00,$AA,$8E,$82,$31,$63,$81,$3E,$6A,$82,$D5,$53,$81,$3E
+        .byte $6A,$91,$2A,$6A,$04,$A2,$80,$A8,$8C,$82,$42,$6A,$04,$A2,$00,$A8
+        .byte $8C,$82,$31,$63,$81,$71,$6A,$82,$D5,$53,$80,$71,$6A,$90,$D1,$65
+        .byte $05,$A2,$5A,$A0,$80,$8A,$82,$66,$43,$80,$46,$6A,$02,$8A,$8D,$82
+        .byte $DD,$68,$81,$A4,$6A,$82,$E7,$68,$81,$A4,$6A,$8F,$D2,$65,$05,$A0
+        .byte $5A,$A2,$80,$98,$82,$CF,$40,$80,$79,$6A,$01,$98,$82,$D9,$40,$01
+        .byte $00,$80,$D7,$6A,$82,$E3,$40,$01,$7F,$81,$D7,$6A,$01,$03,$A1,$B8
+        .byte $4E,$0D,$0E,$34,$12,$08,$0E,$FF,$3F,$08,$0E,$00,$02,$08,$0E,$8B
+        .byte $99,$64,$01,$59,$80,$9F,$40,$82,$B8,$42,$81,$AF,$53,$03,$02,$A9
+        .byte $7E,$84,$D5,$4E,$0D,$EE,$34,$12,$08,$EE,$FF,$3F,$08,$EE,$00,$02
+        .byte $08,$EE,$8A,$99,$64,$03,$4C,$72,$6B,$83,$0F,$40,$02,$78,$6B,$83
+        .byte $EB,$57,$06,$4C,$00,$57,$4C,$87,$6B,$84,$0D,$58,$05,$8F,$6B,$4C
+        .byte $7E,$6B,$82,$52,$61,$8D,$5A,$64,$01,$FF,$8E,$6B,$64,$0D,$4E,$34
+        .byte $12,$08,$4E,$FF,$3F,$08,$4E,$00,$02,$08,$4E,$8B,$99,$64,$0C,$FF
+        .byte $8D,$7E,$01,$A2,$80,$9A,$A9,$5A,$48,$A9,$A5,$81,$26,$40,$83,$D1
+        .byte $68,$0B,$01,$9A,$A9,$C3,$48,$A9,$3C,$48,$A9,$81,$48,$80,$DB,$68
+        .byte $88,$DD,$54,$80,$AB,$6A,$80,$DB,$66,$0B,$28,$EA,$08,$8D,$00,$03
+        .byte $8E,$01,$03,$8C,$02,$81,$35,$58,$06,$A2,$C3,$A0,$81,$A9,$3C,$80
+        .byte $01,$6C,$80,$ED,$40,$80,$B4,$52,$80,$49,$53,$89,$46,$63,$81,$9F
+        .byte $40,$01,$01,$89,$CD,$5F,$0F,$CE,$34,$12,$08,$CE,$FF,$3F,$08,$CE
+        .byte $00,$02,$08,$CE,$00,$01,$8E,$C5,$6A,$02,$5B,$88,$82,$21,$53,$02
+        .byte $00,$88,$82,$29,$53,$02,$01,$88,$82,$31,$53,$02,$80,$88,$91,$8F
+        .byte $6A,$01,$59,$82,$1B,$45,$03,$A2,$7F,$E8,$82,$9C,$52,$02,$FF,$E8
+        .byte $82,$A4,$52,$02,$7E,$E8,$90,$5C,$6A,$03,$A0,$59,$C8,$82,$21,$53
+        .byte $02,$7F,$C8,$82,$29,$53,$02,$FF,$C8,$82,$31,$53,$02,$7E,$C8,$8D
+        .byte $D1,$65,$81,$3C,$40,$02,$B4,$4A,$82,$14,$42,$02,$01,$4A,$82,$20
+        .byte $42,$02,$81,$4A,$82,$2C,$42,$02,$FE,$4A,$8B,$BD,$51,$81,$8D,$40
+        .byte $81,$D8,$46,$02,$95,$10,$82,$36,$5E,$01,$95,$83,$3C,$5E,$02,$95
+        .byte $81,$82,$7D,$43,$02,$95,$40,$8C,$FA,$6C,$14,$A0,$20,$A2,$5A,$96
+        .byte $10,$08,$A0,$20,$A2,$A5,$96,$F0,$08,$A0,$FF,$A2,$00,$96,$81,$81
+        .byte $E6,$6A,$03,$7F,$96,$40,$8E,$FA,$6C,$03,$A0,$5A,$94,$81,$97,$67
+        .byte $03,$A0,$A5,$94,$81,$3C,$5E,$03,$A0,$00,$94,$81,$A1,$67,$03,$A0
+        .byte $7F,$94,$89,$9D,$61,$81,$E7,$6A,$03,$A0,$00,$9A,$80,$2C,$53,$81
+        .byte $B4,$6A,$80,$89,$6D,$80,$FF,$40,$83,$87,$6D,$81,$BD,$6A,$01,$9A
+        .byte $87,$DE,$54,$04,$A0,$00,$28,$08,$82,$27,$40,$01,$28,$80,$4E,$54
+        .byte $83,$AB,$6D,$01,$3C,$83,$B2,$6D,$01,$CF,$81,$AB,$6D,$8E,$2C,$6A
+        .byte $83,$14,$52,$83,$1C,$52,$82,$AE,$51,$80,$B8,$42,$91,$90,$6A,$83
+        .byte $D2,$68,$83,$DC,$68,$83,$E6,$68,$91,$A1,$6C,$83,$20,$53,$83,$28
+        .byte $53,$01,$00,$82,$31,$53,$8C,$28,$6A,$82,$3F,$6B,$82,$9D,$40,$01
+        .byte $08,$82,$CE,$50,$81,$E6,$6D,$80,$F1,$4E,$82,$D3,$50,$8D,$40,$6E
+        .byte $80,$02,$6E,$02,$34,$12,$81,$07,$6E,$81,$E6,$5E,$80,$19,$67,$01
+        .byte $02,$81,$13,$6E,$8F,$65,$6E,$80,$29,$6E,$02,$34,$12,$81,$2E,$6E
+        .byte $81,$B2,$68,$80,$53,$67,$01,$02,$81,$3A,$6E,$02,$00,$01,$98,$F3
+        .byte $68,$0B,$06,$00,$08,$06,$FF,$08,$06,$80,$08,$06,$7F,$8B,$A7,$67
+        .byte $80,$E8,$40,$02,$85,$FF,$84,$BA,$67,$0B,$7F,$E6,$00,$08,$E6,$FF
+        .byte $08,$E6,$80,$08,$E6,$8E,$28,$69,$01,$FF,$87,$3A,$69,$0A,$46,$00
+        .byte $08,$46,$FF,$08,$46,$80,$08,$46,$8B,$5E,$69,$81,$D7,$5F,$83,$9C
+        .byte $66,$0B,$C6,$00,$08,$C6,$FF,$08,$C6,$80,$08,$C6,$7F,$8C,$FA,$6C
+        .byte $81,$A6,$64,$01,$08,$81,$AA,$64,$80,$30,$52,$03,$85,$80,$08,$81
+        .byte $A6,$69,$8D,$FA,$6C,$11,$5A,$86,$00,$08,$A2,$A5,$86,$FF,$08,$A2
+        .byte $00,$86,$80,$08,$A2,$7F,$86,$8D,$48,$6F,$08,$A0,$5A,$84,$00,$08
+        .byte $A0,$A5,$84,$81,$EA,$5C,$07,$84,$80,$08,$A0,$7F,$84,$7F,$88,$D5
+        .byte $57,$01,$08,$80,$E5,$54,$81,$B5,$6D,$81,$B8,$6F,$01,$0C,$80,$B8
+        .byte $6F,$81,$6A,$45,$01,$08,$88,$DE,$54,$01,$D8,$80,$EA,$54,$82,$D8
+        .byte $6F,$01,$08,$82,$D8,$6F,$01,$F7,$80,$D8,$6F,$88,$DE,$54,$01,$58
+        .byte $80,$EA,$54,$82,$F6,$6F,$01,$04,$82,$F6,$6F,$01,$FB,$80,$F6,$6F
+        .byte $88,$DE,$54,$01,$B8,$80,$EA,$54,$82,$14,$70,$01,$40,$82,$14,$70
+        .byte $01,$BF,$80,$14,$70,$88,$DE,$54,$01,$38,$82,$EA,$54,$01,$38,$82
+        .byte $F0,$54,$01,$38,$82,$F6,$54,$01,$38,$88,$DE,$54,$01,$F8,$82,$EA
+        .byte $54,$01,$F8,$82,$E1,$6F,$01,$F8,$82,$E7,$6F,$01,$F8,$88,$DE,$54
+        .byte $01,$78,$82,$EA,$54,$01,$78,$82,$3B,$42,$01,$78,$82,$05,$70,$01
+        .byte $78,$81,$FA,$40,$00
 
         .org $FFFA
         .word nmi_entry

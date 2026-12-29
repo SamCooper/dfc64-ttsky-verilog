@@ -12,7 +12,7 @@ Sections marked *proposed* aren't settled yet. The [register reference](register
 * **Bus:** the card watches the CPU's multiplexed bus and keeps its own copy of the address. It answers at
   `$9000`–`$97FF` (I/O registers) and `$A000`–`$BFFF` (video window), and drives the data bus only for reads there.
   It must never answer at `$9800`–`$9FFF`, which is for expansion cards.
-* **Screen:** a 4.3-inch, 800×480 RGB panel. HDMI isn't used, because it shares pins with the panel.
+* **Screen:** a 4.3-inch, 800×480 RGB panel. HDMI isn't used, because it shares pins 68–75 with the panel.
 * **Video memory:** two 16 KB pages in true dual-port block RAM, swapped at vertical blank. The PSRAM isn't used.
 * **Video window:** shows the lower or upper half of a page, or the font. A register bit chooses the hidden page,
   which suits animation, or the visible page, which suits text.
@@ -20,6 +20,7 @@ Sections marked *proposed* aren't settled yet. The [register reference](register
 * **CPU support:** the card generates the CPU clock and reset, and
   [selects the design](../docs/support-board.md#clock-reset-and-design-selection) on the Tiny Tapeout chip.
 * **Maths:** a 16×16 multiplier and a divider for 3D.
+* **Performance counter:** counts CPU clocks or microseconds, for timing programs.
 * **Keyboard:** gives raw scan codes, which the ROM translates.
 * **Not included:** sound, which is left to a future expansion card, and an SD card.
 
@@ -114,8 +115,22 @@ queue 1, and the rest is for sprites and line buffers. The flash buffer might fi
 * Treat about 6,900 units (80%) as the practical limit, and check the count after each stage.
 * The later-stage drawing commands would add about 650–1,150. If every estimate came out high the total would be about
   7,100, just over the limit. The 64 stored points need about 2,100 bits of distributed memory, not block RAM.
+* The performance counter would add about 80–120, which the table doesn't include.
 * If space runs short, cut the number of sprites first.
 * The multiplier uses the FPGA's 18×18 hardware multipliers, of which there are 20.
+
+## Clocks
+
+Both clocks come from the 27 MHz clock on pin 52, through one of the FPGA's two PLLs.
+
+* **Panel pixel clock:** 27 MHz × 5 / 4 = 33.75 MHz. It is still to be confirmed that this suits the panel.
+* **CPU clock:** the pixel clock divided by 32, 16, 8 or 4, giving 1.05, 2.11, 4.22 or 8.44 MHz. `CPU_SPEED` in the
+  [registers](registers.md#system-9000) chooses it, and it starts at the slowest.
+
+The CPU therefore stays in step with the video logic, so passing data between them is simpler and safer than with two
+unrelated clocks. Dividing by an even number also gives the even clock that the
+[RAM write enable](../docs/support-board.md#ram-write-enable) relies on. Change speed only at a point that can't produce
+a short clock pulse.
 
 ## Bus timing
 
@@ -123,7 +138,7 @@ queue 1, and the rest is for sprites and line buffers. The flash buffer might fi
   without one and none with it.
 * **Writes:** captured on the rising edge of `CLK`.
 * **Reads:** block RAM needs a clock edge to read, but the address settles only after the rising edge of `CLK` and the CPU
-  captures the data on the next one. Reading on the falling edge is one way to do it, and leaves about 62 ns at 8 MHz.
+  captures the data on the next one. Reading on the falling edge is one way to do it, and leaves about 59 ns at 8.44 MHz.
 * **Interrupts:** `IRQ_n` is shared with expansion cards, so only pull it low or let go.
 
 ## Pins
@@ -158,8 +173,9 @@ Pin 36 is the only one of these that is clock-capable.
 
 * According to Sipeed's pin map, the 17 3.3 V pins and the 20 panel signals are all on the headers.
 * Some also go to the SD slot and the SPI screen connector, so leave those empty.
-* Pins 68–75 have HDMI pull-ups. That is fine for the panel, but use them for nothing else, and don't connect HDMI while
-  the panel is fitted.
+* Pins 68–75 have HDMI pull-ups. That is fine for the panel, but use them for nothing else, and never use HDMI with
+  the panel plugged in. The support board is laid out to
+  [keep HDMI possible](../docs/support-board.md#keeping-hdmi-possible) with the panel unplugged.
 * The panel's datasheet says HSYNC and VSYNC may be grounded if not used. If the panel runs on DE alone, that frees pins
   34 and 40. Test this on the real panel first.
 

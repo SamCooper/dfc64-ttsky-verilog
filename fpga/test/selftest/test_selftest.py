@@ -1,8 +1,9 @@
 """Check selftest.asm on the 6502 reference model, with the FPGA's memory map.
 
-Run with:  python -m pytest fpga/selftest
+Run with:  python -m pytest fpga/test/selftest
 fpga/test/selftest_sim.cpp runs the same ROM on the real Verilog (see fpga/README.md).
 """
+import json
 import os
 import re
 import subprocess
@@ -15,7 +16,9 @@ import gen_selftest as G
 from gen_selftest import S
 
 VASM = os.environ.get("VASM") or os.path.join(G.ROOT, "tools", "vasm", "vasm6502_oldstyle")
-STEPS = 4_000_000               # a good run takes about 1.3 million instructions
+STEPS = 4_000_000               # a good run takes about 1.5 million instructions
+with open(os.path.join(G.ROOT, "src", "opcode_cycles.json")) as f:
+    CLOCKS = {int(op, 16): entry["cycles"] for op, entry in json.load(f).items()}
 
 
 class Board(S.CPU):
@@ -26,17 +29,21 @@ class Board(S.CPU):
         super().__init__(rom)
         self.sent = bytearray()
         self.bad_access = []
+        self.clocks = 0                  # CPU clocks since reset, as DFC64 counts them
+        self.perf_count, self.perf_from = 0, None        # held count, and when it was started
         self.inject = {}                 # code address -> (faults, target opcodes)
         for p in programs:
             if (faults or {}).get(p.name):
-                for address, size, _ in p.output():
+                for address, size in p.output():
                     for a in range(address, address + size):
                         self.inject[a] = ({faults[p.name]}, p.targets)
 
     def rd(self, a):
         a &= 0xFFFF
-        if 0x4000 <= a < 0x8000:
-            if a != 0x7F01:              # UART_BUSY: always ready
+        if 0x9000 <= a < 0xC000:
+            if 0x9074 <= a < 0x9078:     # PERF_COUNT
+                return self.perf_count >> 8 * (a - 0x9074) & 0xFF
+            if a != 0x9021:              # UART_BUSY: always ready
                 self.bad_access.append(a)
             return 0
         return self.m[a]
@@ -45,16 +52,28 @@ class Board(S.CPU):
         a &= 0xFFFF
         if self.f("no_write"):
             self.hit("no_write")
-        elif a < G.RAM_END:
+        elif a < G.PROGRAMS_END:
             self.m[a] = v & 0xFF
-        elif a == 0x7F00:
+            if a >= G.RAM_END and self.cur < G.PROGRAMS_END:
+                self.bad_access.append(a)        # only the runner may write here
+        elif a == 0x9020:
             self.sent.append(v & 0xFF)
+        elif a == 0x9070:                # PERF_CTRL
+            now = self.clocks + CLOCKS[self.m[self.cur]]         # the end of this instruction
+            if self.perf_from is not None:
+                self.perf_count += now - self.perf_from
+            self.perf_from = now if v & 1 else None
+            if v & 4:
+                self.perf_count = 0
         else:
             self.bad_access.append(a)
 
     def step(self):
         self.faults, self.target = self.inject.get(self.pc, ((), ()))
-        return super().step()
+        op = self.m[self.pc]
+        result = super().step()
+        self.clocks += CLOCKS.get(op, 0)
+        return result
 
     def run(self, limit=STEPS):
         super().run(limit)
@@ -98,25 +117,53 @@ def test_good_cpu_passes(programs, rom):
     board = Board(rom)
     text = board.run()
     assert results(text) == {p.name: "ok" for p in programs}
+    assert f"CPU clocks in the tests: {board.perf_count}\r\n" in text and board.perf_count > 0
     assert "stray writes ok\r\n" in text
     assert text.endswith(f"RESULT: PASS, all {len(programs)} tests passed\r\n")
     assert not board.bad_access, "the FPGA has no memory there"
 
 
-def alone(program, rom, fault):
+def test_programs_are_unpacked(programs, rom):
+    board = Board(rom)
+    board.run()
+    image = G.program_image(programs)
+    assert bytes(board.m[G.PROGRAMS:G.PROGRAMS + len(image)]) == image
+
+
+def test_missing_ram_is_reported(rom):
+    """With no RAM from $4000, the runner must stop instead of jumping there."""
+    board = Board(rom)
+    write = board.wr
+    board.wr = lambda a, v: None if G.PROGRAMS <= a < G.PROGRAMS_END else write(a, v)
+    text = board.run()
+    assert "RESULT: FAIL, the RAM from $4000" in text and not results(text)
+
+
+def run_with_count(rom, count):
+    board = Board(rom)
+    read = board.rd
+    board.rd = lambda a: count >> 8 * (a - 0x9074) & 0xFF if 0x9074 <= a < 0x9078 else read(a)
+    return board.run()
+
+
+def test_clock_count_is_printed_in_decimal(rom):
+    counts = [0, 9, 10, 1234567, 0xFFFFFFFF]
+    with ProcessPoolExecutor(max_workers=os.cpu_count()) as pool:
+        for count, text in zip(counts, pool.map(run_with_count, repeat(rom), counts)):
+            assert f"CPU clocks in the tests: {count}\r\n" in text
+
+
+def alone(program, rom, image, fault):
     """What the fault does: 'missed', 'caught' or 'hang' (or a crash)."""
     board = Board(rom, [program], {program.name: fault})
+    board.m[G.PROGRAMS:G.PROGRAMS + len(image)] = image
     board.pc = program.blocks[0][0] + program.moves[0]
     board.m[0x3A02:0x3A04] = bytes(brk_handler(program))      # v_brk, as the runner sets it
-    start, size, _ = next(program.output())
-    end = bytes(rom[start + size - 3 + i] for i in range(3))
-    selftest_done = end[1] | end[2] << 8    # the program's first block ends with JMP selftest_done
-    assert end[0] == 0x4C and selftest_done < G.ROM_START + G.RUNNER_SPACE
     done = False
     try:
         for _ in range(3000):
             board.step()
-            if board.pc == selftest_done:
+            if board.pc == G.SELFTEST_DONE:
                 done = True
                 break
     except RuntimeError:
@@ -137,7 +184,8 @@ def brk_handler(program):
 @pytest.fixture(scope="module")
 def faults(programs, rom):
     """{test: {fault: outcome}} for every modelled fault that the test exercises."""
-    return {p.name: {f: o for f in S.FAULTS for o in [alone(p, rom, f)] if o} for p in programs}
+    image = G.program_image(programs)       # all of them: a faulty jump can land in another test
+    return {p.name: {f: o for f in S.FAULTS for o in [alone(p, rom, image, f)] if o} for p in programs}
 
 
 def test_every_fault_is_detectable(faults):
@@ -156,7 +204,7 @@ def test_faults_are_reported(programs, rom, faults):
     caught = {t: [f for f, o in fs.items() if o == "caught"] for t, fs in faults.items()}
     runs = [{t: fs[n] for t, fs in caught.items() if n < len(fs)}
             for n in range(max(map(len, caught.values())))]
-    with ProcessPoolExecutor(max_workers=4) as pool:
+    with ProcessPoolExecutor(max_workers=os.cpu_count()) as pool:
         texts = list(pool.map(run_with, repeat(rom), repeat(programs), runs))
     for chosen, text in zip(runs, texts):
         assert {t for t, r in results(text).items() if r == "FAIL"} == set(chosen)

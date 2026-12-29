@@ -1,7 +1,7 @@
 `default_nettype none
 
 module dfc64_fpga_full_harness #(
-  parameter DIV_MAX = 25'd54
+  parameter DIV_MAX = 25'd27
 ) (
     input sys_clk,          // clk input
     input sys_rst_n,        // reset input
@@ -95,8 +95,9 @@ module dfc64_fpga_full_harness #(
     wire [7:0] ram_out;
     wire [7:0] rom_out;
     wire [7:0] mimo_out;
+    wire [7:0] timer_out;
 
-    assign uio_in = addr[15] == 1'b1 ? rom_out : (addr[14] == 1'b1 ? mimo_out : ram_out);
+    assign uio_in = ram_out | rom_out | mimo_out | timer_out;
 
     ram system_ram (
         .clk(clk),
@@ -124,6 +125,16 @@ module dfc64_fpga_full_harness #(
         .address(addr),
         .value_in(uio_out),
         .value_out(mimo_out)
+    );
+
+    timer system_timer (
+        .clk(clk),
+        .rst_n(rst_n),
+        .mem_read_n(mre_set_n),
+        .mem_write_n(mwe_set_n),
+        .address(addr),
+        .value_in(uio_out),
+        .value_out(timer_out)
     );
 
     tt_um_samcooper_dfc64 user_project (

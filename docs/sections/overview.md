@@ -18,7 +18,7 @@ instead of two).
 * `IRQ_n` (level-sensitive, masked by I) and `NMI_n` (edge-triggered) inputs, plus `BRK`/`RTI`, with
   the standard vectors at `$FFFA`–`$FFFF`.
 * 64 KB address space over a multiplexed bus: low address, high address, then data on `uio[7:0]`.
-* Microcoded control unit: 4 to 21 clocks per instruction (see
+* Microcoded control unit: 4 to 19 clocks per instruction (see
   [opcode coverage](../opcode-coverage.md) for each opcode's count).
 * Not cycle-compatible with a 6502: programs run correctly, but timing loops must be re-tuned.
 

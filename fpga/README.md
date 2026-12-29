@@ -28,32 +28,40 @@ support board is modelled in the FPGA around it, in `fpga/src/`:
 |:--|:--|
 | `dfc64_fpga_full_harness.v` | Top level: clock divider, reset, address register, memory decode, and the CPU (`tt_um_samcooper_dfc64`) |
 | `latch.v` | One byte of the address register (behaves like a pair of 74x163 counters, as on the support board), loaded by `LOAD_L_n`/`LOAD_H_n`, stepped by `ADDR_INC`, cleared by `ZP_CLR_n` |
-| `ram.v`, `rom.v` | 16 KB RAM and 32 KB ROM (the ROM is loaded from `build/out/rom.hex`) |
+| `ram.v`, `rom.v` | 36 KB RAM and 16 KB ROM (the ROM is loaded from `build/out/rom.hex`) |
 | `mmio.v` | Memory-mapped UART registers |
+| `timer.v` | Performance counter |
 | `uart.v`, `transmitter.v`, `receiver.v`, `baudrate.v` | 115200-baud UART on the 27 MHz board clock |
 | `build/full_harness.cst` | Pin constraints |
 | `build/timing.sdc` | Timing limit for the CPU clock, which is much slower than the board clock |
 
 The CPU clock is divided down from the 27 MHz board clock (`DIV_MAX` in the harness; the default gives
-about 245 kHz). Reset is held for a few CPU clocks after the board's reset button is released.
+about 482 kHz). Reset is held for a few CPU clocks after the board's reset button is released.
 LED 0 shows the reset button.
 
 ### Memory map
 
-This map differs from the [support board's](../docs/support-board.md): it decodes only A15 and A14.
+This follows the [support board's](../docs/support-board.md#memory-map), with only the I/O that the test image has:
 
 | Address range | Device |
 |:--|:--|
-| `$0000`–`$3FFF` | RAM (16 KB) |
-| `$4000`–`$7FFF` | I/O (UART registers at `$7F00`–`$7F03`) |
-| `$8000`–`$FFFF` | ROM (32 KB), including the vectors |
+| `$0000`–`$8FFF` | RAM (36 KB) |
+| `$9020`–`$9023` | UART registers |
+| `$9070`–`$9077` | Performance counter |
+| `$C000`–`$FFFF` | ROM (16 KB), including the vectors |
 
 | Register | Access | Meaning |
 |:--|:--|:--|
-| `$7F00` | write | Send a byte |
-| `$7F01` | read | Bit 7 set while still sending; `$00` when ready |
-| `$7F02` | read | Received byte; reading it frees the receive buffer |
-| `$7F03` | read | Bit 7 set when a byte is waiting; `$00` when there is nothing |
+| `$9020` | write | Send a byte |
+| `$9021` | read | Bit 7 set while still sending; `$00` when ready |
+| `$9022` | read | Received byte; reading it frees the receive buffer |
+| `$9023` | read | Bit 7 set when a byte is waiting; `$00` when there is nothing |
+| `$9070` | read/write | Counter control: `$05` clears and starts, `$00` stops, `$01` carries on |
+| `$9074`–`$9077` | read | The count, 32-bit, low byte first |
+
+These are at the same addresses as on the planned I/O and video board. See its
+[register reference](registers.md#performance-counter-9070) for more on the counter. The test image counts only CPU
+clocks, not microseconds.
 
 ### Building and running
 
@@ -66,7 +74,7 @@ build/monitor.sh                     # serial terminal at 115200 baud on /dev/tt
 
 `build.sh` uses `programs/uart_a.asm` when no program is given. A program must end with the three
 vectors at `$FFFA`. `make_rom.sh` assembles it and works out where it starts from its size, so it
-can start anywhere from `$8000` up. The assembler listing goes to `build/out/rom.lst`.
+can start anywhere from `$C000` up. The assembler listing goes to `build/out/rom.lst`.
 
 If the serial output is garbled, unplug the board, plug it back in and upload again. This happens when a
 terminal program resets the port's speed on exit, which `monitor.sh` avoids with picocom's `--noreset`.
@@ -91,7 +99,7 @@ saved good build (`--save`, `--compare`).
 
 `test/selftest/selftest.asm` runs all 153 instruction tests from the main `test/asm_tests/` folder on the board and checks the
 RAM each one leaves behind. The IRQ and NMI tests aren't included, because they need the pins driven.
-A run takes about 38 seconds. Build it with
+A run takes about 25 seconds. Build it with
 `build/build.sh test/selftest/selftest.asm`, upload it, then start `build/monitor.sh` and press the board's reset
 button to see a run from the beginning:
 
@@ -102,6 +110,7 @@ DFC64 self-test
 ...
 153/153 tya ok
 stray writes ok
+CPU clocks in the tests: 46918
 RESULT: PASS, all 153 tests passed
 ```
 
@@ -109,7 +118,12 @@ RESULT: PASS, all 153 tests passed
   `.asm` says what is stored at each address.
 * **A hang** leaves the name of the test that caused it as the last thing printed. The runner uses the CPU
   that it's testing, so a fault in a basic instruction can also stop it or garble its output.
-* **`stray writes`** checks at the end that no test wrote to a part of RAM it shouldn't use.
+* **`stray writes`** checks at the end that no test wrote to a part of RAM below `$4000` that it shouldn't use.
+* **`CPU clocks in the tests`** is the total from the performance counter. It runs only while a test does, so
+  printing and checking aren't included. It adds a fixed 37 clocks for each test. The count doesn't depend on the
+  clock speed, and is the same on every run, so a change means that the CPU or the tests changed.
+* **`the RAM from $4000 does not hold the test programs`** means that the programs weren't unpacked correctly, and
+  no tests were run.
 
 The file is generated. After changing anything in the main `test/asm_tests/` or in
 `test/selftest/runner.asm`, run:
@@ -120,8 +134,9 @@ python3 -m pytest test/selftest        # check it on the reference model, with i
 test/run_selftest.sh                   # run it on the real Verilog and decode the UART
 ```
 
-`gen_selftest.py` moves the programs so that they share one ROM, and moves the few accesses above
-`$3FFF`, where the FPGA has no RAM. The expected results come from the reference model and are checked
+The programs and their expected results don't fit in the 16 KB ROM together, so `gen_selftest.py` packs the
+programs. The runner unpacks them into RAM from `$4000` and runs them there. The script also moves the few
+accesses above `$3FFF` down, out of the way of the programs. About 200 bytes of the ROM are free. The expected results come from the reference model and are checked
 against each test's `.json`.
 
 ### UART test

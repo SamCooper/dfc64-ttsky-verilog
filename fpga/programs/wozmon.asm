@@ -17,10 +17,10 @@ MODE            = $2B           ;  $00=XAM, $7F=STOR, $AE=BLOCK XAM
 ; Other Variables
 
 IN              = $0200         ;  Input buffer to $027F
-KBD             = $7F02         ;  PIA.A keyboard input
-KBDCR           = $7F03         ;  PIA.A keyboard control register
-DSP             = $7F00         ;  PIA.B display output register
-DSPCR           = $7F01         ;  PIA.B display control register
+KBD             = $9022         ;  PIA.A keyboard input
+KBDCR           = $9023         ;  PIA.A keyboard control register
+DSP             = $9020         ;  PIA.B display output register
+DSPCR           = $9021         ;  PIA.B display control register
 
                .org $FF00
 
