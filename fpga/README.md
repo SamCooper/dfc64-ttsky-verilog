@@ -100,8 +100,10 @@ saved good build (`--save`, `--compare`).
 |:--|:--|
 | `programs/uart_a.asm` | Sends `a` forever: the simplest check that the CPU and UART run |
 | `programs/hello.asm` | Sends a line of text once |
+| `programs/menu.asm` | The [menu ROM](disk-and-menu.md#menu): lists the programs on the flash disk, and loads and runs them |
 | `programs/disk_label.asm` | Prints the start of the flash disk: see [disk label test](#disk-label-test) |
 | `programs/echo.asm` | Echoes every character it receives |
+| `programs/disk/echo.asm`, `hello.asm`, `wozmon.asm` | The same programs, run from the [flash disk](disk-and-menu.md). To return to the menu, press Esc in `echo`, and type `FF00R` in `wozmon` |
 | `programs/wozmon.asm` | The Woz Monitor (Apple 1), adapted to the UART registers: examine, deposit and run memory from a serial terminal |
 
 ### Disk label test
@@ -184,6 +186,12 @@ or slow, short glitches on the line, and characters with a bad stop bit. Run it 
 
 `test/run_flash.sh` tests the flash reader, `src/reg_flash.v`, on its own, with a model of the flash chip in
 `test/flash/`. Run it after changing the module. See [flash disk and program menu](disk-and-menu.md).
+
+### Menu test
+
+`python3 -m pytest test/menu` checks the menu ROM on the reference model, with a flash disk and typed input: listing,
+typing, loading, bad and damaged files, flash failures, ROM calls and interrupts. `test/run_disk.sh` loads and runs two
+programs from the menu on the real Verilog. Run both after changing `programs/menu.asm`.
 
 ### Simulation
 

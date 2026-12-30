@@ -403,8 +403,6 @@ The year is deliberate. Always print the name in full, never shortened or with o
 * **Panel supply:** check that the 3.3 V supply doesn't run high, as 3.3 V is the top of the panel's normal range.
 * **Pixel clock:** check that 33.75 MHz suits the panel (ST7262 datasheet). The panel's datasheet text gave no
   signal timings.
-* **Flash pins:** trace FPGA pins 59–62 to the flash chip on the
-  [Tang Nano schematic](https://dl.sipeed.com/fileList/TANG/Nano%209K/2_Schematic/Tang_nano_9K_3674_schematics.pdf).
 * **Panel connector:** before power-up, check that the pin 1 marks are at the same end, and the continuity of the
   grounds.
 * **First chip test:** design 0 on Tiny Tapeout's GF0p2 chip is a ROM that identifies the chip. If this run has one,

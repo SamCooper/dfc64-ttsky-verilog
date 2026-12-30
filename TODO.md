@@ -18,17 +18,17 @@ This only needs the Tang Nano. The disk format, memory rules and ROM calls are o
 - [x] Write the flash reader, `fpga/src/reg_flash.v`, until `fpga/test/run_flash.sh` passes.
 - [x] Connect it in the harness, and add the flash pins (59–62) to the constraints.
 - [x] Write the disk builder and the upload script.
-- [ ] Back up what is in the flash chip now with `fpga/build/backup_flash.sh`, then prove that a PC can write a disk to it
-      with `fpga/build/upload_disk.sh`.
-- [ ] Read the disk label on the real board, with the [disk label test](fpga/README.md#disk-label-test). This proves the
+- [x] Prove that a PC can write a disk to the flash chip, with `fpga/build/upload_disk.sh`.
+- [x] Read the disk label on the real board, with the [disk label test](fpga/README.md#disk-label-test). This proves the
       pins and the flash reader.
-- [ ] Write the menu ROM and the ROM calls, tested in simulation first.
-- [ ] Convert `hello`, `echo` and `wozmon` to run from RAM.
-- [ ] Load and run each of them on the real board.
+- [x] Write the menu ROM and the ROM calls, `fpga/programs/menu.asm`, tested in simulation first.
+- [x] Convert `echo` to run from the disk: `fpga/programs/disk/echo.asm`.
+- [x] Convert `hello` and `wozmon` the same way.
+- [x] Load and run each of them on the real board.
 
 ## 2. Settle what the schematic needs
 
-- [ ] Run the [self-test](fpga/README.md#self-test) on the Tang Nano with the shorter `BRK` and `JSR`. Expect
+- [x] Run the [self-test](fpga/README.md#self-test) on the Tang Nano with the shorter `BRK` and `JSR`. Expect
       `CPU clocks in the tests: 46918`.
 - [ ] Look up how quickly the ROM lets go of the bus after a read, then choose the
       [data bus resistor](docs/support-board.md#data-bus-series-resistors) value.

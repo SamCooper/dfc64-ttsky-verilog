@@ -2,21 +2,21 @@
 
 An interim system for the [test image](README.md#test-image): a ROM that lists the programs in the Tang Nano's 4 MB
 flash chip, and loads and runs the one you choose. Changing a program then means rewriting the disk, not rebuilding the
-FPGA image. The disk builder and the flash reader are written, but neither has been tried on the board yet: that is the
-[disk label test](README.md#disk-label-test). The
-order of work is in the [to-do list](../TODO.md).
+FPGA image. It all works on the real board, with the programs in
+`programs/disk/`.
 
 The registers and disk format are meant to carry over to the [I/O and video board](io-video-board.md) and its DOS. This
 first version only reads the disk. A PC writes it.
 
-| Part | Where it will be |
+| Part | Where it is |
 |:--|:--|
 | Flash reader | `src/reg_flash.v` |
 | Flash reader tests | `test/flash/`, run with `test/run_flash.sh` |
-| Menu ROM | `programs/menu.asm` |
+| Menu ROM | `programs/menu.asm`, tested by `test/menu/` and `test/run_disk.sh` |
+| ROM call addresses, for programs to include | `programs/dfc64.inc` |
 | Disk builder | `build/make_disk.py`, tested by `test/disk/` |
 | Upload and backup scripts | `build/upload_disk.sh`, `build/backup_flash.sh` |
-| List of programs on the disk | `programs/disk.txt` |
+| Programs on the disk | `programs/disk/`, listed in `programs/disk.txt` |
 
 ## Flash reader
 
@@ -49,7 +49,8 @@ What it has to do:
   synthesis report should show 32 `RAM16SDP4` cells. If it shows about 2,000 extra flip-flops instead, the write is mixed
   in with other logic.
 
-The pins are in the [board design](io-video-board.md#pins), and still have to be proved on the real board.
+The pins are in the [board design](io-video-board.md#pins). The [disk label test](README.md#disk-label-test) passed on the
+real board on 30 December 2026, which proves them.
 
 ## Memory rules for programs
 
@@ -88,6 +89,18 @@ also work when the screen and keyboard replace the serial port.
 | `$FF0C` | `PUTS` | Sends the text at the address in A (low) and X (high), up to a zero byte | A, X, Y, flags |
 
 `$FF0F`–`$FF2F` is reserved for more calls. A new line is sent as 13, 10. The Enter key arrives as 13.
+
+`programs/dfc64.inc` has these names, and the interrupt addresses below. A small program looks like this:
+
+```
+        .include "dfc64.inc"
+        .org $0400
+        lda #<text
+        ldx #>text
+        jsr PUTS
+        rts                     ; back to the menu
+text:   .byte "Hello", 13, 10, 0
+```
 
 ## Interrupts
 
@@ -173,8 +186,8 @@ in the FPGA's internal flash. To put a backup back, run
 
 ```
 DFC64 menu
-1 hello
-2 echo
+1 echo
+2 hello
 3 wozmon
 Run which program?
 ```

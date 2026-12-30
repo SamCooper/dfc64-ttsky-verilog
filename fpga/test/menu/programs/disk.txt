@@ -1,0 +1,3 @@
+; For test/run_disk.sh
+ask   ask.asm
+long  long.asm

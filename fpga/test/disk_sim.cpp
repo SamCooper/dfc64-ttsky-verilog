@@ -1,6 +1,7 @@
 // Runs the simulated FPGA test image with a flash disk, and prints what it sends over serial.
-//   disk_sim disk.bin "expected text"      # "-" instead of a disk: the flash data line stuck high
-// Exit status 0 = the expected text arrived. Run with test/run_disk.sh.
+//   disk_sim disk.bin "expected text" ["typed text" "expected text"]...
+// "-" instead of a disk means the flash data line is stuck high. In the typed text, / is the Enter key.
+// Exit status 0 = every expected text arrived, in order. Run with test/run_disk.sh.
 #include <cstdint>
 #include <cstdio>
 #include <fstream>
@@ -11,11 +12,15 @@
 #include "verilated.h"
 
 const double BIT = 27e6 / 115200;       // in sys_clk cycles
-const uint64_t LIMIT = 27000000 / 2;    // half a second
+const uint64_t LIMIT = 27000000;        // 1 second for each expected text
+const uint64_t KEY_GAP = 27000 * 2;     // 2 ms between typed characters
 
 int main(int argc, char **argv) {
-    if (argc != 3) { fprintf(stderr, "usage: %s disk.bin|- \"expected text\"\n", argv[0]); return 2; }
-    std::string name = argv[1], want = argv[2], got;
+    if (argc < 3 || argc % 2 == 0) {
+        fprintf(stderr, "usage: %s disk.bin|- \"expected text\" [\"typed text\" \"expected text\"]...\n", argv[0]);
+        return 2;
+    }
+    std::string name = argv[1], want = argv[2], got, typing;
     std::ifstream file(name, std::ios::binary);
     std::vector<uint8_t> disk((std::istreambuf_iterator<char>(file)), {});
     if (name != "-" && disk.empty()) { fprintf(stderr, "can't read %s\n", argv[1]); return 2; }
@@ -29,7 +34,34 @@ int main(int argc, char **argv) {
     size_t clocks = 0;                  // flash_clk rises since the chip was selected
     int bits = -1, byte = 0;
     double sample = 0;
-    for (uint64_t t = 0; t < LIMIT && got.find(want) == std::string::npos; t++) {
+    int step = 2;                       // the argument that is expected now
+    size_t from = 0;                    // where in `got` to look for it
+    uint64_t deadline = LIMIT, key_start = 0;
+    bool failed = false;
+    for (uint64_t t = 0;; t++) {
+        size_t found = got.find(want, from);
+        if (found != std::string::npos) {
+            if (step + 2 >= argc) break;
+            from = found + want.size();
+            typing = argv[step + 1];
+            step += 2;
+            want = argv[step];
+            key_start = t + KEY_GAP;
+            deadline = t + LIMIT;
+        }
+        if (t >= deadline) { failed = true; break; }
+
+        // The keyboard: one character at a time, as a start bit, 8 data bits and a stop bit
+        if (!typing.empty() && t >= key_start) {
+            int bit = int((t - key_start) / BIT);
+            int key = typing[0] == '/' ? 13 : typing[0];
+            top.uart_rx = (key << 1 | 1 << 9) >> bit & 1;
+            if (bit > 9) {
+                top.uart_rx = 1;
+                typing.erase(0, 1);
+                key_start = t + KEY_GAP;
+            }
+        }
         if (t == 200) top.sys_rst_n = 1;
         top.sys_clk = 1; top.eval();
         top.sys_clk = 0; top.eval();
@@ -59,7 +91,6 @@ int main(int argc, char **argv) {
             else { bits = -1; got += char(byte); putchar(byte); }
         }
     }
-    bool ok = got.find(want) != std::string::npos;
-    printf("\n%s: \"%s\"\n", ok ? "ok" : "FAIL, never sent", want.c_str());
-    return ok ? 0 : 1;
+    printf("\n%s: \"%s\"\n", failed ? "FAIL, never sent" : "ok", want.c_str());
+    return failed ? 1 : 0;
 }

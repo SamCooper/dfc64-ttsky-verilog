@@ -157,7 +157,7 @@ Panel signals (20 pins, from Sipeed's example):
 | B[0..4] | 54, 53, 51, 42, 41 |
 
 The other fixed pins are the 27 MHz clock (52), USB serial (17, 18), buttons (3, 4) and flash: clock 59, chip select 60,
-data out 61 and data in 62. The flash pins come from the schematic text and are still to be traced to the chip.
+data out 61 and data in 62. The flash pins are proved: the test image reads the disk through them.
 
 **3.3 V pins:** 25–32, 36–39, 48, 49, 63, 76 and 77. All 17 are used:
 
