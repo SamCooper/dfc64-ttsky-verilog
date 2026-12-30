@@ -9,8 +9,8 @@ module reg_timer (
 );
 
     localparam REG_MASK   = 16'hFFF0;
-    localparam PERF_CTRL  = 16'h9070;
-    localparam PERF_COUNT = 16'h9074;
+    localparam PERF_CTRL  = 16'h9870;
+    localparam PERF_COUNT = 16'h9874;
 
     reg [31:0] counter = 32'h00000000;
     reg [7:0]  mode = 8'h00;

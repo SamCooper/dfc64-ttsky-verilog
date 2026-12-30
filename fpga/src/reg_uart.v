@@ -11,10 +11,10 @@ module reg_uart (
 );
 
     localparam REG_MASK  = 16'hFFF0;
-    localparam SER_TX    = 16'h9020;
-    localparam SER_BUSY  = 16'h9021;
-    localparam SER_RX    = 16'h9022;
-    localparam SER_READY = 16'h9023;
+    localparam SER_TX    = 16'h9820;
+    localparam SER_BUSY  = 16'h9821;
+    localparam SER_RX    = 16'h9822;
+    localparam SER_READY = 16'h9823;
 
     reg [7:0] trans_out;
     reg       trans_en = 1'b1; // Active-LOW: must not start low, or a stray byte is sent

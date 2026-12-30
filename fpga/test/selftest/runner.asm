@@ -19,10 +19,10 @@
 ; The counter isn't cleared between tests, so at the end it holds the CPU clocks of all of them,
 ; without the printing and checking.
 
-UART_TX   = $9020       ; write: send a byte
-UART_BUSY = $9021       ; read:  0 = ready, bit 7 set = still sending
-PERF_CTRL = $9070       ; write: 4 = clear, 1 = count CPU clocks, 0 = stop
-PERF_COUNT = $9074      ; read:  the count, 4 bytes, low byte first
+UART_TX   = $9820       ; write: send a byte
+UART_BUSY = $9821       ; read:  0 = ready, bit 7 set = still sending
+PERF_CTRL = $9870       ; write: 4 = clear, 1 = count CPU clocks, 0 = stop
+PERF_COUNT = $9874      ; read:  the count, 4 bytes, low byte first
 
 SHADOW    = $3800       ; copy of $0000-$01FF after a test
 v_entry   = $3A00       ; these survive while a test runs; no test uses $3800-$3AFF

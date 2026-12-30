@@ -22,6 +22,8 @@ standard 74LVC parts:
   of all four, and `ZP_CLR_n` drives `SR_n` of the high pair (`SR_n` of the low pair is tied high).
   `CET` of the lowest chip is tied high and each chip's `TC` feeds `CET` of the next, so an increment
   carries across all 16 bits.
-* **Address decoder: one 74LVC00** quad NAND gate on A15–A12, which selects RAM for `$0000`–`$8FFF` and ROM
-  for `$C000`–`$FFFF`. The I/O and video board decodes the space between them itself.
+* **Address decoder: one 74LVC00** quad NAND gate, which selects ROM for `$C000`–`$FFFF` and makes the
+  RAM's upper address pins from A14 and the bank number. The RAM is enabled by A15 being low, for `$0000`–`$7FFF`. The
+  I/O and video board and the expansion cards decode the space between them.
+* **Bank register: one more 74LVC163**, used without counting. It holds the number of the RAM bank at `$4000`–`$7FFF`.
 * **Write gate: one 74LVC1G32** OR gate, which makes the RAM's write enable from `MEM_WE_n` and `clk`.

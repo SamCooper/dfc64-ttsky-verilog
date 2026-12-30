@@ -18,9 +18,10 @@ All logic is a fast 3.3 V family such as 74LVC. At 3.3 V, 74HC parts would limit
 
 | Address range | Size | Device |
 | :--- | :--- | :--- |
-| `$0000`–`$8FFF` | 36 KB | RAM, including zero page and stack |
-| `$9000`–`$97FF` | 2 KB | I/O registers, in the FPGA |
-| `$9800`–`$9FFF` | 2 KB | Expansion cards, such as a sound card |
+| `$0000`–`$3FFF` | 16 KB | Fixed RAM: zero page, stack and system data |
+| `$4000`–`$7FFF` | 16 KB | [Banked RAM](#banked-ram): one of seven banks, 112 KB in total |
+| `$8000`–`$97FF` | 6 KB | Expansion cards, such as a sound card |
+| `$9800`–`$9FFF` | 2 KB | I/O registers, in the FPGA |
 | `$A000`–`$BFFF` | 8 KB | Window into video memory, in the FPGA |
 | `$C000`–`$FFFF` | 16 KB | ROM, including the vectors at `$FFFA`–`$FFFF` |
 
@@ -44,39 +45,69 @@ The FPGA watches the same bus and strobes, and keeps its own copy of the address
 
 ## Address decoder (74LVC00)
 
-One quad NAND gate decodes A15–A12. The RAM's two chip enables do part of the work.
+One quad NAND gate does all the decoding on the board, including the [RAM bank](#banked-ram):
 
 | Gate | Inputs | Output |
 |:--|:--|:--|
-| 1 | A15, A14 | `ROM_CE_n`, which also drives the RAM's `CE2` (active high) |
-| 2 | A15, A13 | X |
-| 3 | A15, A12 | Y |
-| 4 | X, Y | The RAM's `CE1` (active low) |
+| 1 | A15, A14 | `ROM_CE_n` |
+| 2 | Bank bit 0, A14 | The RAM's A14 pin |
+| 3 | Bank bit 1, A14 | The RAM's A15 pin |
+| 4 | Bank bit 2, A14 | The RAM's A16 pin |
 
-This selects the RAM for `$0000`–`$8FFF`, the ROM for `$C000`–`$FFFF`, and neither for `$9000`–`$BFFF`.
-The FPGA decodes its own two ranges from its copy of the address. It drives the data bus only for reads of
-those ranges, and never answers at `$9800`–`$9FFF`.
+The RAM's `CE1` (active low) comes straight from the CPU's A15, and its `CE2` is tied to 3.3 V. This selects the RAM for
+`$0000`–`$7FFF`, the ROM for `$C000`–`$FFFF`, and neither for `$8000`–`$BFFF`.
+
+The FPGA decodes `$9800`–`$BFFF`, one unbroken range, from its copy of the address. It drives the data bus only for reads
+there, and never answers at `$8000`–`$97FF`.
 
 ## Memory
 
 | | RAM | ROM |
 |:--|:--|:--|
 | Part | CY62128EV30LL-45SXI | SST39LF010-55-4C-NHE flash, in a PLCC-32 socket |
-| Size | 128K × 8, of which 36 KB is used | 128K × 8, as eight 16 KB images chosen by jumpers |
+| Size | 128K × 8, all used, through [banks](#banked-ram) | 128K × 8, as eight 16 KB images chosen by jumpers |
 | Access time | 45 ns | 55 ns |
 | Supply | 2.2–3.6 V | 3.0–3.6 V |
-| Upper address pins | A16 to ground through a jumper | A14–A16 set by jumpers, not by the CPU |
-| Chip enable | `CE1` and `CE2` from the decoder | `ROM_CE_n` |
+| Upper address pins | A14–A16 from the decoder | A14–A16 set by jumpers, not by the CPU |
+| Chip enable | `CE1` from A15, `CE2` to 3.3 V | `ROM_CE_n` |
 | Output enable | `MEM_OE_n` | `MEM_OE_n` |
 | Write enable | `RAM_WE_n` (below) | Tied high |
 
 * **RAM footprint:** the SOIC-32 package is 450 mil (body about 11.4 mm wide), wider than the common 7.5 mm
   SOIC-32 footprint.
-* **RAM jumper:** the A16 jumper lets the other half of the chip be reached later.
 * **ROM programming:** done out of the board, in a programmer with a PLCC-32 adapter. Each image starts at
   `$C000` and has the vectors in its last 6 bytes.
 * **ROM part:** the LF version is the fast one. The SST39VF010 is slower (70 ns), and the SST39SF010A is a 5 V part:
   don't buy that one. The `4C` in the part number is the commercial temperature grade.
+
+### Banked RAM
+
+The CPU sees 32 KB of RAM at a time, but can reach all 128 KB of the chip. The lower 16 KB is fixed. The upper 16 KB, at
+`$4000`–`$7FFF`, shows one of seven banks, chosen by the `BANK` register at `$980A`. The
+[register reference](../fpga/registers.md#system-9800) covers how software uses it.
+
+The register is a fifth 74LVC163, which loads but never counts:
+
+| 74LVC163 pin | Connect to |
+|:--|:--|
+| `D0`–`D2` | Data bus D0–D2 |
+| `D3` | Ground. `Q3` is unconnected: a spare fourth bit |
+| `PE_n` (load) | `LOAD_BANK_n`, from the FPGA |
+| `CP` (clock) | `CLK`, the same one as the CPU |
+| `SR_n` (clear) | CPU reset |
+| `CEP`, `CET` (count) | Ground |
+| `Q0`–`Q2` | Bank bits 0–2, to the decoder |
+
+* **`LOAD_BANK_n`** is low while the CPU writes to `$980A`. The FPGA works it out from its copy of the address and
+  `MEM_WE_n` without waiting for a clock edge, because it has to reach the 163 before the `CLK` edge that ends the write.
+  It goes through the fourth channel of the design selection's level shifter.
+* **Pull-up:** `LOAD_BANK_n` has one on the 163's side, so that nothing loads while the FPGA starts.
+* **Reset:** the 163 clears on a `CLK` edge, so the clock must run while the CPU is held in reset, as it does in the
+  [start-up sequence](#clock-reset-and-design-selection).
+* **The fixed RAM is the top 16 KB of the chip.** When A14 is 0, the three gates all give 1, whatever the bank. When A14
+  is 1, they give the bank number inverted, so the banks are in reverse order inside the chip. Software can't see either.
+* **Bank 0** gives the same address in the chip as the fixed RAM, so it shows that a second time.
+* **The RAM's other address pins**, A0–A13, connect to the CPU's as normal. The CPU's A14 does **not** go to the RAM's A14.
 
 ### RAM write enable
 
@@ -266,7 +297,8 @@ top speed that works this way isn't proven for the chip.
 The header carries D0–D7, A0–A15, `CLK`, reset, `MEM_OE_n`, `RAM_WE_n`, `IRQ_n`, 3.3 V, 5 V and several
 grounds. All signals are 3.3 V.
 
-* A card decodes `$9800`–`$9FFF` itself and drives the data bus only for reads there.
+* Cards have the 6 KB at `$8000`–`$97FF`. A card decodes its own part and drives the data bus only for reads there.
+* *Proposed:* three slots of 2 KB, at `$8000`, `$8800` and `$9000`, with one for each card.
 * `IRQ_n` is shared, with one pull-up on the board. Every device, including the FPGA, only pulls it low or
   lets go. Software checks each device to find the source.
 

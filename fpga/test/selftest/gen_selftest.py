@@ -3,7 +3,7 @@
 Usage: python3 fpga/test/selftest/gen_selftest.py
 
 The test programs are written for a ROM at $C000 each and RAM up to $7FFF. The FPGA test image
-has one 16 KB ROM and 36 KB of RAM. The programs don't fit in the ROM next to the results they
+has one 16 KB ROM and 32 KB of RAM. The programs don't fit in the ROM next to the results they
 are checked against, so they run from RAM. This script:
 
 * moves the programs so that they fit side by side in RAM from $4000. The code at $C000 can go
@@ -34,7 +34,7 @@ sys.path.insert(0, os.path.join(TESTS, "tools"))
 import sim6502 as S  # noqa: E402
 
 RAM_END = 0x4000                # of the RAM that the tests may write to
-PROGRAMS, PROGRAMS_END = 0x4000, 0x9000         # RAM that the programs run from
+PROGRAMS, PROGRAMS_END = 0x4000, 0x8000         # RAM that the programs run from
 ROM_START, ROM_END = 0xC000, 0xFFFA
 RUNNER_PAGES = range(0x38, 0x3B)
 SHADOW = 0x38                   # pages $00 and $01 are checked in the copy at $3800

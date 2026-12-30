@@ -160,8 +160,10 @@ standard 74LVC parts:
   of all four, and `ZP_CLR_n` drives `SR_n` of the high pair (`SR_n` of the low pair is tied high).
   `CET` of the lowest chip is tied high and each chip's `TC` feeds `CET` of the next, so an increment
   carries across all 16 bits.
-* **Address decoder: one 74LVC00** quad NAND gate on A15–A12, which selects RAM for `$0000`–`$8FFF` and ROM
-  for `$C000`–`$FFFF`. The I/O and video board decodes the space between them itself.
+* **Address decoder: one 74LVC00** quad NAND gate, which selects ROM for `$C000`–`$FFFF` and makes the
+  RAM's upper address pins from A14 and the bank number. The RAM is enabled by A15 being low, for `$0000`–`$7FFF`. The
+  I/O and video board and the expansion cards decode the space between them.
+* **Bank register: one more 74LVC163**, used without counting. It holds the number of the RAM bank at `$4000`–`$7FFF`.
 * **Write gate: one 74LVC1G32** OR gate, which makes the RAM's write enable from `MEM_WE_n` and `clk`.
 
 ### Reference memory map
@@ -172,9 +174,10 @@ address decoder. The planned support board uses this map:
 
 | Address range | Size | Use |
 | :--- | :--- | :--- |
-| `$0000`–`$8FFF` | 36 KB | RAM, including zero page and stack |
-| `$9000`–`$97FF` | 2 KB | I/O registers |
-| `$9800`–`$9FFF` | 2 KB | Expansion cards |
+| `$0000`–`$3FFF` | 16 KB | Fixed RAM, including zero page and stack |
+| `$4000`–`$7FFF` | 16 KB | Banked RAM: one of seven banks, 112 KB in total |
+| `$8000`–`$97FF` | 6 KB | Expansion cards |
+| `$9800`–`$9FFF` | 2 KB | I/O registers |
 | `$A000`–`$BFFF` | 8 KB | Window into video memory |
 | `$C000`–`$FFFF` | 16 KB | ROM, including the vectors |
 

@@ -20,10 +20,10 @@ module reg_flash (
 
     localparam REG_MASK      = 16'hFFF0;
     localparam BUF_MASK      = 16'hFF00;
-    localparam FLASH_ADDR    = 16'h9060; // RW  Address in the 4 MB flash, 3 bytes, low byte first
-    localparam FLASH_CMD     = 16'h9063; // W   Starts a command
-    localparam FLASH_STATUS  = 16'h9064; // R   Bit 7 busy, bit 6 last command failed
-    localparam FLASH_BUF     = 16'h9300; // R   256 byte buffer
+    localparam FLASH_ADDR    = 16'h9860; // RW  Address in the 4 MB flash, 3 bytes, low byte first
+    localparam FLASH_CMD     = 16'h9863; // W   Starts a command
+    localparam FLASH_STATUS  = 16'h9864; // R   Bit 7 busy, bit 6 last command failed
+    localparam FLASH_BUF     = 16'h9B00; // R   256 byte buffer
 
     localparam CMD_READ      = 8'h01;    // The only command so far. All others fail
     localparam SPI_READ      = 8'h03;    // The flash chip's own read command

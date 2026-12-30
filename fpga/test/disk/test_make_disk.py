@@ -39,7 +39,7 @@ def test_directory_entry():
 
 def test_files_start_on_blocks():
     rng = random.Random(1)
-    sizes = [1, 4095, 4096, 4097, 0x8C00]       # the last fills $0400-$8FFF
+    sizes = [1, 4095, 4096, 4097, 0x7C00]       # the last fills $0400-$7FFF
     programs = [(f"p{size}", 0x0400, rng.randbytes(size)) for size in sizes]
     image = builder.make_disk(programs)
     block = 1
@@ -76,13 +76,13 @@ def test_checksum_catches_pages_in_the_wrong_order():
 
 
 @pytest.mark.parametrize("load, size, fits", [
-    (0x0400, 1, True), (0x03FF, 1, False), (0x8FFF, 1, True), (0x8FFF, 2, False), (0x9000, 1, False),
-    (0x0400, 0x8C00, True), (0x0400, 0x8C01, False)])
+    (0x0400, 1, True), (0x03FF, 1, False), (0x7FFF, 1, True), (0x7FFF, 2, False), (0x8000, 1, False),
+    (0x0400, 0x7C00, True), (0x0400, 0x7C01, False)])
 def test_program_area(load, size, fits):
     if fits:
         builder.make_disk([("p", load, bytes(size))])
     else:
-        with pytest.raises(builder.DiskError, match=r"must be within \$0400-\$8FFF"):
+        with pytest.raises(builder.DiskError, match=r"must be within \$0400-\$7FFF"):
             builder.make_disk([("p", load, bytes(size))])
 
 
@@ -103,14 +103,17 @@ def test_duplicate_names_and_empty_programs_are_refused():
         builder.make_disk([("p", 0x0400, b"")])
 
 
-def test_directory_and_disk_limits():
+def test_directory_and_disk_limits(monkeypatch):
     programs = [(f"p{i}", 0x0400, b"x") for i in range(127)]
     image = builder.make_disk(programs)
     assert image[127 * 32:127 * 32 + 6] == b"\x01\x01p126"
     with pytest.raises(builder.DiskError, match="127"):
         builder.make_disk(programs + [("last", 0x0400, b"x")])
+    # 127 full-size programs still fit in 4 MB, so try a smaller disk
+    monkeypatch.setattr(builder, "DISK_SIZE", 3 * 4096)
+    builder.make_disk(programs[:2])
     with pytest.raises(builder.DiskError, match="flash holds"):
-        builder.make_disk([(f"p{i}", 0x0400, bytes(0x8C00)) for i in range(120)])      # 9 blocks each
+        builder.make_disk(programs[:3])
 
 
 def test_building_from_a_list(tmp_path):

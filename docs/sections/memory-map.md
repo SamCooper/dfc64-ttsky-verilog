@@ -6,9 +6,10 @@ address decoder. The planned support board uses this map:
 
 | Address range | Size | Use |
 | :--- | :--- | :--- |
-| `$0000`–`$8FFF` | 36 KB | RAM, including zero page and stack |
-| `$9000`–`$97FF` | 2 KB | I/O registers |
-| `$9800`–`$9FFF` | 2 KB | Expansion cards |
+| `$0000`–`$3FFF` | 16 KB | Fixed RAM, including zero page and stack |
+| `$4000`–`$7FFF` | 16 KB | Banked RAM: one of seven banks, 112 KB in total |
+| `$8000`–`$97FF` | 6 KB | Expansion cards |
+| `$9800`–`$9FFF` | 2 KB | I/O registers |
 | `$A000`–`$BFFF` | 8 KB | Window into video memory |
 | `$C000`–`$FFFF` | 16 KB | ROM, including the vectors |
 

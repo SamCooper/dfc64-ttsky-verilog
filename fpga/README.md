@@ -28,7 +28,7 @@ support board is modelled in the FPGA around it, in `fpga/src/`:
 |:--|:--|
 | `dfc64_fpga_full_harness.v` | Top level: clock divider, reset, address register, memory decode, and the CPU (`tt_um_samcooper_dfc64`) |
 | `latch.v` | One byte of the address register (behaves like a pair of 74x163 counters, as on the support board), loaded by `LOAD_L_n`/`LOAD_H_n`, stepped by `ADDR_INC`, cleared by `ZP_CLR_n` |
-| `ram.v`, `rom.v` | 36 KB RAM and 16 KB ROM (the ROM is loaded from `build/out/rom.hex`) |
+| `ram.v`, `rom.v` | 32 KB RAM and 16 KB ROM (the ROM is loaded from `build/out/rom.hex`) |
 | `reg_uart.v` | Memory-mapped UART registers |
 | `reg_timer.v` | Performance counter |
 | `reg_flash.v` | [Flash reader](disk-and-menu.md#flash-reader): reads the disk in the board's flash chip |
@@ -43,31 +43,32 @@ LED 0 shows the reset button.
 
 ### Memory map
 
-This follows the [support board's](../docs/support-board.md#memory-map), with only the I/O that the test image has:
+This follows the [support board's](../docs/support-board.md#memory-map), with only the I/O that the test image has.
+The RAM has no banks:
 
 | Address range | Device |
 |:--|:--|
-| `$0000`–`$8FFF` | RAM (36 KB) |
-| `$9020`–`$9023` | UART registers |
-| `$9060`–`$9064` | Flash reader registers |
-| `$9070`–`$9077` | Performance counter |
-| `$9300`–`$93FF` | Flash reader buffer |
+| `$0000`–`$7FFF` | RAM (32 KB) |
+| `$9820`–`$9823` | UART registers |
+| `$9860`–`$9864` | Flash reader registers |
+| `$9870`–`$9877` | Performance counter |
+| `$9B00`–`$9BFF` | Flash reader buffer |
 | `$C000`–`$FFFF` | ROM (16 KB), including the vectors |
 
 | Register | Access | Meaning |
 |:--|:--|:--|
-| `$9020` | write | Send a byte |
-| `$9021` | read | Bit 7 set while still sending; `$00` when ready |
-| `$9022` | read | Received byte; reading it frees the receive buffer |
-| `$9023` | read | Bit 7 set when a byte is waiting; `$00` when there is nothing |
-| `$9060`–`$9062` | read/write | Address in the flash, low byte first |
-| `$9063` | write | `$01` reads 256 bytes into the buffer |
-| `$9064` | read | Bit 7 set while reading, bit 6 set if the command failed |
-| `$9070` | read/write | Counter control: `$05` clears and starts, `$00` stops, `$01` carries on |
-| `$9074`–`$9077` | read | The count, 32-bit, low byte first |
+| `$9820` | write | Send a byte |
+| `$9821` | read | Bit 7 set while still sending; `$00` when ready |
+| `$9822` | read | Received byte; reading it frees the receive buffer |
+| `$9823` | read | Bit 7 set when a byte is waiting; `$00` when there is nothing |
+| `$9860`–`$9862` | read/write | Address in the flash, low byte first |
+| `$9863` | write | `$01` reads 256 bytes into the buffer |
+| `$9864` | read | Bit 7 set while reading, bit 6 set if the command failed |
+| `$9870` | read/write | Counter control: `$05` clears and starts, `$00` stops, `$01` carries on |
+| `$9874`–`$9877` | read | The count, 32-bit, low byte first |
 
 These are at the same addresses as on the planned I/O and video board. See its
-[register reference](registers.md#performance-counter-9070) for more on the counter. The test image counts only CPU
+[register reference](registers.md#performance-counter-9870) for more on the counter. The test image counts only CPU
 clocks, not microseconds.
 
 ### Building and running

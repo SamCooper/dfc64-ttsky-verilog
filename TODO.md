@@ -41,7 +41,7 @@ This only needs the Tang Nano. The disk format, memory rules and ROM calls are o
 ## 3. Build the support board
 
 - [ ] Draw the new schematic in KiCad. The files in `SupportBoard/` are an earlier design.
-- [ ] Review the schematic against the [support board page](docs/support-board.md): decoder, write gate, pull-ups and
+- [ ] Review the schematic against the [support board page](docs/support-board.md): decoder, bank register, write gate, pull-ups and
       pull-downs, level shifters, and connector pin order and positions.
 - [ ] Order the parts with long lead times. The ROM is listed at 6 weeks. Check the stock of the two
       [breakout connectors](docs/support-board.md#connectors).
@@ -52,6 +52,8 @@ This only needs the Tang Nano. The disk format, memory rules and ROM calls are o
 
 - [ ] Make an FPGA image with the CPU, clock, reset and serial port, using the board's address counters, RAM and ROM
       instead of its own. Test it in simulation first.
+- [ ] Add the `BANK` register to the FPGA, and test all seven [RAM banks](docs/support-board.md#banked-ram). ROM programs
+      that use `$4000`–`$7FFF`, such as the self-test, must first select bank 1.
 - [ ] Run a simple ROM that sends text over the serial port, at the slowest clock.
 - [ ] Run the self-test and compare its clock count with the test image's.
 - [ ] Raise the clock a step at a time, up to 8.44 MHz. The real chip will be slower to respond than the FPGA, so passing

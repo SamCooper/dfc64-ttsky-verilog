@@ -1,6 +1,6 @@
 Feature: Reading the flash disk
   src/reg_flash.v lets the CPU read the Tang Nano's flash chip, 256 bytes at a time, through
-  the registers at $9060 and the buffer at $9300. See disk-and-menu.md and registers.md.
+  the registers at $9860 and the buffer at $9B00. See disk-and-menu.md and registers.md.
 
   In every scenario the flash chip model also checks the signals it is sent, and refuses
   any command that isn't a read.

@@ -1,12 +1,12 @@
 ; Reads the start of the flash disk and prints it, to prove the flash reader and its pins on the real board.
 ; Write a disk with build/upload_disk.sh first. Runs once: press the reset button to repeat it.
 
-UART_TX      = $9020    ; write: send a byte
-UART_BUSY    = $9021    ; read:  0 = ready, bit 7 set = still sending
-FLASH_ADDR   = $9060    ; write: address in the flash, low byte first
-FLASH_CMD    = $9063    ; write: 1 = read 256 bytes into the buffer
-FLASH_STATUS = $9064    ; read:  bit 7 = busy, bit 6 = failed
-FLASH_BUFFER = $9300
+UART_TX      = $9820    ; write: send a byte
+UART_BUSY    = $9821    ; read:  0 = ready, bit 7 set = still sending
+FLASH_ADDR   = $9860    ; write: address in the flash, low byte first
+FLASH_CMD    = $9863    ; write: 1 = read 256 bytes into the buffer
+FLASH_STATUS = $9864    ; read:  bit 7 = busy, bit 6 = failed
+FLASH_BUFFER = $9B00
 
 text         = $10      ; address of the text being printed
 

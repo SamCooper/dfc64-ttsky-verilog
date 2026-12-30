@@ -40,10 +40,10 @@ class Board(S.CPU):
 
     def rd(self, a):
         a &= 0xFFFF
-        if 0x9000 <= a < 0xC000:
-            if 0x9074 <= a < 0x9078:     # PERF_COUNT
-                return self.perf_count >> 8 * (a - 0x9074) & 0xFF
-            if a != 0x9021:              # UART_BUSY: always ready
+        if 0x8000 <= a < 0xC000:
+            if 0x9874 <= a < 0x9878:     # PERF_COUNT
+                return self.perf_count >> 8 * (a - 0x9874) & 0xFF
+            if a != 0x9821:              # UART_BUSY: always ready
                 self.bad_access.append(a)
             return 0
         return self.m[a]
@@ -56,9 +56,9 @@ class Board(S.CPU):
             self.m[a] = v & 0xFF
             if a >= G.RAM_END and self.cur < G.PROGRAMS_END:
                 self.bad_access.append(a)        # only the runner may write here
-        elif a == 0x9020:
+        elif a == 0x9820:
             self.sent.append(v & 0xFF)
-        elif a == 0x9070:                # PERF_CTRL
+        elif a == 0x9870:                # PERF_CTRL
             now = self.clocks + CLOCKS[self.m[self.cur]]         # the end of this instruction
             if self.perf_from is not None:
                 self.perf_count += now - self.perf_from
@@ -142,7 +142,7 @@ def test_missing_ram_is_reported(rom):
 def run_with_count(rom, count):
     board = Board(rom)
     read = board.rd
-    board.rd = lambda a: count >> 8 * (a - 0x9074) & 0xFF if 0x9074 <= a < 0x9078 else read(a)
+    board.rd = lambda a: count >> 8 * (a - 0x9874) & 0xFF if 0x9874 <= a < 0x9878 else read(a)
     return board.run()
 
 

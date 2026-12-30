@@ -1,7 +1,7 @@
 ; Sends 'a' over the UART forever.
 
-UART_TX   = $9020       ; write: send a byte
-UART_BUSY = $9021       ; read:  0 = ready, 1 = still sending
+UART_TX   = $9820       ; write: send a byte
+UART_BUSY = $9821       ; read:  0 = ready, 1 = still sending
 
         .org $C000
 reset:

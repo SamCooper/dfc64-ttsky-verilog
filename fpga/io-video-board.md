@@ -10,15 +10,15 @@ Sections marked *proposed* aren't settled yet. The [register reference](register
 ## Overview
 
 * **Bus:** the card watches the CPU's multiplexed bus and keeps its own copy of the address. It answers at
-  `$9000`–`$97FF` (I/O registers) and `$A000`–`$BFFF` (video window), and drives the data bus only for reads there.
-  It must never answer at `$9800`–`$9FFF`, which is for expansion cards.
+  `$9800`–`$9FFF` (I/O registers) and `$A000`–`$BFFF` (video window), and drives the data bus only for reads there.
+  It must never answer at `$8000`–`$97FF`, which is for expansion cards.
 * **Screen:** a 4.3-inch, 800×480 RGB panel. HDMI isn't used, because it shares pins 68–75 with the panel.
 * **Video memory:** two 16 KB pages in true dual-port block RAM, swapped at vertical blank. The PSRAM isn't used.
 * **Video window:** shows the lower or upper half of a page, or the font. A register bit chooses the hidden page,
   which suits animation, or the visible page, which suits text.
 * **Font:** loaded into block RAM at power-up, and writable by the CPU through the window.
-* **CPU support:** the card generates the CPU clock and reset, and
-  [selects the design](../docs/support-board.md#clock-reset-and-design-selection) on the Tiny Tapeout chip.
+* **CPU support:** the card generates the CPU clock and reset, controls the
+  [RAM bank](../docs/support-board.md#banked-ram), and [selects the design](../docs/support-board.md#clock-reset-and-design-selection) on the Tiny Tapeout chip.
 * **Maths:** a 16×16 multiplier and a divider for 3D.
 * **Performance counter:** counts CPU clocks or microseconds, for timing programs.
 * **Keyboard:** gives raw scan codes, which the ROM translates.
@@ -78,7 +78,7 @@ real logic count is known. Until then, the CPU draws circles as short lines.
 
 * **Flash disk:** the Tang Nano's 32 Mbit (4 MB) SPI flash is the main program storage. The FPGA handles the flash
   signals and gives the CPU read, write and erase commands.
-* **USB serial:** a loader in ROM copies programs to RAM, taking about 3 seconds for 36 KB at 115,200 baud. It stays
+* **USB serial:** a loader in ROM copies programs to RAM, taking about 3 seconds for 32 KB at 115,200 baud. It stays
   in ROM for recovery.
 * **Internal flash:** the FPGA also has 608 Kbit (76 KB) of user flash. No use is planned.
 
@@ -91,10 +91,10 @@ The computer starts at a command prompt, with a simple DOS to list and load file
 * Files in consecutive 4 KB blocks, with a tidy-up command for gaps.
 * New entries use blank slots, and deleting marks an entry unused, to limit erases.
 
-The start-up text is 37 characters, which fits the 40-column mode:
+The start-up text is 38 characters, which fits the 40-column mode:
 
 ```
-DISPLAY AND VECTOR ENGINE II  36K RAM
+DISPLAY AND VECTOR ENGINE II  128K RAM
 ```
 
 ## FPGA resources
@@ -126,7 +126,7 @@ Both clocks come from the 27 MHz clock on pin 52, through one of the FPGA's two 
 
 * **Panel pixel clock:** 27 MHz × 5 / 4 = 33.75 MHz. It is still to be confirmed that this suits the panel.
 * **CPU clock:** the pixel clock divided by 32, 16, 8 or 4, giving 1.05, 2.11, 4.22 or 8.44 MHz. `CPU_SPEED` in the
-  [registers](registers.md#system-9000) chooses it, and it starts at the slowest.
+  [registers](registers.md#system-9800) chooses it, and it starts at the slowest.
 
 The CPU therefore stays in step with the video logic, so passing data between them is simpler and safer than with two
 unrelated clocks. Dividing by an even number also gives the even clock that the
@@ -141,6 +141,9 @@ a short clock pulse.
 * **Reads:** block RAM needs a clock edge to read, but the address settles only after the rising edge of `CLK` and the CPU
   captures the data on the next one. Reading on the falling edge is one way to do it, and leaves about 59 ns at 8.44 MHz.
 * **Interrupts:** `IRQ_n` is shared with expansion cards, so only pull it low or let go.
+* **RAM bank:** `LOAD_BANK_n` loads the support board's [bank register](../docs/support-board.md#banked-ram). It must be low
+  while the CPU writes to `$980A`, worked out without a clock edge from the card's copy of the address and `MEM_WE_n`. The
+  card keeps its own copy of the value for reads of `$980A`, and clears it when it resets the CPU.
 
 ## Pins
 
@@ -169,8 +172,9 @@ Pin 36 is the only one of these that is clock-capable.
 |:--|:--|
 | PS/2 clock and data | 2 |
 | Tiny Tapeout design selection | 3 |
+| `LOAD_BANK_n`, for the RAM bank register | 1 |
 | Pin 86, the Tang Nano's own backlight control: keep low | 1 |
-| Spare (one could be a case reset button) | 2 |
+| Spare (could be a case reset button) | 1 |
 
 * According to Sipeed's pin map, the 17 3.3 V pins and the 20 panel signals are all on the headers.
 * Some also go to the SD slot and the SPI screen connector, so leave those empty.

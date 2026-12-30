@@ -12,7 +12,7 @@ from cocotb.utils import get_sim_time
 
 from flash_chip import FlashChip
 
-ADDR, CMD, STATUS, UNLOCK, BUFFER = 0x9060, 0x9063, 0x9064, 0x9065, 0x9300
+ADDR, CMD, STATUS, UNLOCK, BUFFER = 0x9860, 0x9863, 0x9864, 0x9865, 0x9B00
 BUSY, FAILED = 0x80, 0x40
 READ = 1
 
@@ -237,9 +237,8 @@ async def sharing_the_bus(dut):
     await cpu.start()
     await cpu.finish()
     # The same low bits as its own registers and buffer, and the edges of its areas
-    others = [page | low for page in (0x0000, 0x0300, 0x1000, 0x9000, 0x9100, 0x9200, 0x9400, 0x9800, 0xD000, 0xD300)
-              for low in (0x60, 0x61, 0x62, 0x63, 0x64)] + [0x905F, 0x9070, 0x9074, 0x9020, 0x92FF, 0x9400]
-    others = [a for a in others if not 0x9060 <= a <= 0x906F]
+    others = [page | low for page in (0x0000, 0x0300, 0x1000, 0x9000, 0x9100, 0x9300, 0x9900, 0x9A00, 0x9C00, 0xB800, 0xD800)
+              for low in (0x60, 0x61, 0x62, 0x63, 0x64)] + [0x985F, 0x9870, 0x9874, 0x9820, 0x9AFF, 0x9C00]
     for address in others:
         assert await cpu.read(address) == 0, f"answered a read of ${address:04X}"
         await cpu.write(address, READ)

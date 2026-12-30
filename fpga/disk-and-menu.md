@@ -20,8 +20,8 @@ first version only reads the disk. A PC writes it.
 
 ## Flash reader
 
-`reg_flash.v` has the registers at `$9060`–`$9064` and the 256-byte buffer at `$9300`, as in the
-[register reference](registers.md#flash-disk-9060), but only command 1 (read). Every other command fails, so nothing the
+`reg_flash.v` has the registers at `$9860`–`$9864` and the 256-byte buffer at `$9B00`, as in the
+[register reference](registers.md#flash-disk-9860), but only command 1 (read). Every other command fails, so nothing the
 CPU does can change the disk.
 
 | Port | Direction | Use |
@@ -44,10 +44,10 @@ What it has to do:
   whole buffer is ready.
 * **Two clocks.** The CPU's writes are in the `clk` domain and the flash signals in `sys_clk`, so what passes between
   them needs synchronising. The tests run with the CPU clock at `sys_clk` divided by 26, as now, and by 4.
-* **Buffer.** RAM and ROM use all 26 block RAMs, so the buffer has to be made from distributed RAM. Yosys only does this
-  if the write is alone in an `always @(posedge sys_clk)` block with no reset, and the read is unclocked. The synthesis
-  report should show 32 `RAM16SDP4` cells. If it shows about 2,000 extra flip-flops instead, the write is mixed in with
-  other logic.
+* **Buffer.** It is made from distributed RAM, because block RAM is scarce: RAM and ROM use 24 of the 26 blocks. Yosys only
+  does this if the write is alone in an `always @(posedge sys_clk)` block with no reset, and the read is unclocked. The
+  synthesis report should show 32 `RAM16SDP4` cells. If it shows about 2,000 extra flip-flops instead, the write is mixed
+  in with other logic.
 
 The pins are in the [board design](io-video-board.md#pins), and still have to be proved on the real board.
 
@@ -60,7 +60,12 @@ The pins are in the [board design](io-video-board.md#pins), and still have to be
 | `$0100`–`$01FF` | Stack |
 | `$0200`–`$03EF` | Free for the program's data, but programs can't be loaded here |
 | `$03F0`–`$03FF` | Interrupt addresses, and reserved for the ROM |
-| `$0400`–`$8FFF` | Programs and their data: 35 KB |
+| `$0400`–`$7FFF` | Programs and their data: 31 KB |
+
+On the support board, `$4000`–`$7FFF` is [banked](../docs/support-board.md#banked-ram). The ROM selects bank 1 at start-up,
+and again each time the menu starts, so a program always loads into bank 1. A program may switch banks for its own data,
+but its code there, its interrupt handlers and any text it gives to `PUTS` must be in memory that is still showing. The
+test image has no banks, and ignores the `BANK` register.
 
 The menu uses the free areas itself, but keeps nothing there while a program runs. A program can't rely on what RAM
 holds when it starts, apart from its own file.
@@ -141,7 +146,7 @@ one file. This is the layout of one entry:
 * **The checksum** is the CRC-16 of the file, of the kind called CCITT-FALSE. Start with `$FFFF`. For each byte, XOR it
   into the high byte, then eight times: shift left, and if a 1 came out of the top, XOR with `$1021`. The text `123456789`
   gives `$29B1`. A 512-byte table in the ROM replaces the eight shifts to make it quicker.
-* **A program** must load at `$0400` or above, end at or below `$8FFF`, and have its run address inside the file. The disk
+* **A program** must load at `$0400` or above, end at or below `$7FFF`, and have its run address inside the file. The disk
   builder refuses anything else, and the menu checks again before loading.
 
 ## Building and writing a disk
