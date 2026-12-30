@@ -11,4 +11,5 @@ build/make_rom.sh "$program"
 
 $bin/yosys -p "read_verilog src/*.v ../src/*.v; synth_gowin -top dfc64_fpga_full_harness -json build/out/dfc64.json"
 $bin/nextpnr-himbaechel --json build/out/dfc64.json --write build/out/pnrdfc64.json --device GW1NR-LV9QN88PC6/I5 --freq 27 --sdc build/timing.sdc --vopt family=GW1N-9C --vopt cst=build/full_harness.cst
-$bin/gowin_pack -d GW1N-9C -o build/out/dfc64.fs build/out/pnrdfc64.json
+# --mspi_as_gpio: the flash pins are the FPGA's own configuration pins until this frees them
+$bin/gowin_pack --mspi_as_gpio -d GW1N-9C -o build/out/dfc64.fs build/out/pnrdfc64.json

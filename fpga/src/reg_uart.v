@@ -1,4 +1,4 @@
-module mmio (
+module reg_uart (
     input sys_clk,
     output uart_tx,
     input uart_rx,

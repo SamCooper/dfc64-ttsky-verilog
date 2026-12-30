@@ -1,0 +1,104 @@
+# To do
+
+What is left to do on DFC64, in the order we plan to do it. Tick items off as they are finished, and move them if the
+plan changes. The details are in the linked pages.
+
+The first job is loading programs from flash, on the Tang Nano alone. Then comes the support board, tested with the [CPU
+running in the FPGA](docs/support-board.md#testing-without-the-chip) in place of the chip. The chip is submitted only
+after that, so anything the board shows up can still be fixed in its Verilog. No Tiny Tapeout shuttle has been chosen
+yet.
+
+## 1. Load programs from flash
+
+This only needs the Tang Nano. The disk format, memory rules and ROM calls are on the
+[flash disk and menu page](fpga/disk-and-menu.md).
+
+- [x] Agree the memory rules for programs, and write up the disk format and ROM calls.
+- [x] Write the tests for the flash reader, with a model of the flash chip.
+- [x] Write the flash reader, `fpga/src/reg_flash.v`, until `fpga/test/run_flash.sh` passes.
+- [x] Connect it in the harness, and add the flash pins (59–62) to the constraints.
+- [x] Write the disk builder and the upload script.
+- [ ] Back up what is in the flash chip now with `fpga/build/backup_flash.sh`, then prove that a PC can write a disk to it
+      with `fpga/build/upload_disk.sh`.
+- [ ] Read the disk label on the real board, with the [disk label test](fpga/README.md#disk-label-test). This proves the
+      pins and the flash reader.
+- [ ] Write the menu ROM and the ROM calls, tested in simulation first.
+- [ ] Convert `hello`, `echo` and `wozmon` to run from RAM.
+- [ ] Load and run each of them on the real board.
+
+## 2. Settle what the schematic needs
+
+- [ ] Run the [self-test](fpga/README.md#self-test) on the Tang Nano with the shorter `BRK` and `JSR`. Expect
+      `CPU clocks in the tests: 46918`.
+- [ ] Look up how quickly the ROM lets go of the bus after a read, then choose the
+      [data bus resistor](docs/support-board.md#data-bus-series-resistors) value.
+- [ ] When the panel arrives, work through its [checks](docs/support-board.md#checks), starting with which side the
+      contacts are on.
+- [ ] Show a test pattern on the panel, using the Tang Nano's own connector. This proves the panel, its pixel clock and
+      the FPGA pins before the board is made.
+- [x] Settle which [breakout board](docs/support-board.md#chip-connection) the chip comes on.
+
+## 3. Build the support board
+
+- [ ] Draw the new schematic in KiCad. The files in `SupportBoard/` are an earlier design.
+- [ ] Review the schematic against the [support board page](docs/support-board.md): decoder, write gate, pull-ups and
+      pull-downs, level shifters, and connector pin order and positions.
+- [ ] Order the parts with long lead times. The ROM is listed at 6 weeks. Check the stock of the two
+      [breakout connectors](docs/support-board.md#connectors).
+- [ ] Lay out the PCB, review it, and order it.
+- [ ] Assemble the board. Test the power supplies first, then the backlight with a dummy load, before fitting the panel.
+
+## 4. Test the board with the CPU in the FPGA
+
+- [ ] Make an FPGA image with the CPU, clock, reset and serial port, using the board's address counters, RAM and ROM
+      instead of its own. Test it in simulation first.
+- [ ] Run a simple ROM that sends text over the serial port, at the slowest clock.
+- [ ] Run the self-test and compare its clock count with the test image's.
+- [ ] Raise the clock a step at a time, up to 8.44 MHz. The real chip will be slower to respond than the FPGA, so passing
+      here doesn't prove the top speed for the chip.
+
+## 5. Build the video card and its software
+
+Each step is tested on the board before the next, with the FPGA's logic and block RAM use checked each time. See the
+[design](fpga/io-video-board.md).
+
+- [ ] Settle the open points in the [registers](fpga/registers.md#to-decide).
+- [ ] Text modes and keyboard.
+- [ ] Choose the operating system and BASIC, and design the command prompt.
+- [ ] USB serial loader in ROM, then writing to the flash disk, and DOS.
+- [ ] Bitmap modes and page swap.
+- [ ] Multiplier and divider.
+- [ ] Drawing engine: clear, copy and lines, then filled triangles.
+- [ ] Tiles, then sprites. These may have to wait until the CPU is out of the FPGA.
+- [ ] Later-stage drawing commands, if there is room.
+- [ ] Write the 3D demo.
+
+## 6. Finish and submit the chip
+
+This only needs stage 4 to be done, so it can run alongside stage 5 if a shuttle comes up.
+
+- [ ] Choose a shuttle and note its deadline. Check that its chips use the
+      [breakout the board is made for](docs/support-board.md#chip-connection), and 3.3 V I/O.
+- [ ] Freeze the Verilog, with any fixes from testing the board.
+- [ ] Harden the frozen design. The last local run (11 November) is older than the current Verilog. It had no DRC, LVS or
+      antenna errors, but missed setup timing by 1.9 ns on the data outputs at the slow corner, with a 20 ns clock.
+- [ ] Settle the tile size. It is temporarily 1×2, which was about 46% full in that run.
+- [ ] Set the clock period for hardening, and `clock_hz` in `info.yaml` (now 0). The board needs 8.44 MHz at most.
+- [ ] Use the new timing report to replace the 25 ns estimate for the chip in the
+      [read timing](docs/support-board.md#read-timing).
+- [ ] Run the full test suite on the [gate-level netlist](docs/testing.md#gate-level-simulation).
+- [ ] Check that all the GitHub Actions pass, and read through the [datasheet](docs/info.md).
+- [ ] Submit.
+
+## 7. Bring up the real chip
+
+- [ ] Connect the chip to the board, and add the design selection sequence to the FPGA.
+- [ ] Take the CPU out of the FPGA image, and repeat the tests from stage 4 on the chip.
+- [ ] Bring up the video card, keyboard and disk with the chip.
+
+## Decided
+
+- The chip comes on Tiny Tapeout's [Sky130 breakout v3.2](docs/support-board.md#chip-connection), with 50-pin and 60-pin
+  0.5 mm connectors. The support board supplies it with 3.3 V only.
+- The [bus overlap](docs/support-board.md#data-bus-series-resistors) and the
+  [`MEM_WE_n` glitch](docs/support-board.md#ram-write-enable) are handled on the board. The chip isn't changed for them.

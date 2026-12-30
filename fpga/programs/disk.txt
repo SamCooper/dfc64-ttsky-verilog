@@ -1,0 +1,7 @@
+; The programs on the flash disk: a name (up to 16 characters, no spaces) and an assembly file.
+; build/upload_disk.sh builds the disk and writes it to the board. See disk-and-menu.md.
+;
+; The programs here still run from ROM. They are added to the disk as they are converted to run from RAM:
+; hello     hello.asm
+; echo      echo.asm
+; wozmon    wozmon.asm

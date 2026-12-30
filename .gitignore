@@ -27,7 +27,7 @@ test/asm_tests/tools/__pycache__/
 test/irq_results.json
 test/irq_tests/quick/
 fpga/build/out/
-fpga/test/selftest/__pycache__/
+fpga/**/__pycache__/
 fpga/build/good.txt
 fpga/build/report.txt
 SupportBoard/DFC64_Support-backups

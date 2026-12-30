@@ -1,12 +1,16 @@
 `default_nettype none
 
 module dfc64_fpga_full_harness #(
-  parameter DIV_MAX = 25'd27
+  parameter DIV_MAX = 25'd12       // CPU clock = 27 MHz / (2 * (DIV_MAX + 1)): 12 gives 1.04 MHz
 ) (
     input sys_clk,          // clk input
     input sys_rst_n,        // reset input
     output uart_tx,
     input uart_rx,
+    output flash_clk,       // SPI flash chip, holding the disk
+    output flash_cs_n,
+    output flash_mosi,
+    input flash_miso,
     output wire [5:0] led    // 6 LEDS pin
 );
     wire clk;
@@ -94,10 +98,11 @@ module dfc64_fpga_full_harness #(
 
     wire [7:0] ram_out;
     wire [7:0] rom_out;
-    wire [7:0] mimo_out;
+    wire [7:0] uart_out;
     wire [7:0] timer_out;
+    wire [7:0] flash_out;
 
-    assign uio_in = ram_out | rom_out | mimo_out | timer_out;
+    assign uio_in = ram_out | rom_out | uart_out | timer_out | flash_out;
 
     ram system_ram (
         .clk(clk),
@@ -115,7 +120,7 @@ module dfc64_fpga_full_harness #(
         .value_out(rom_out)
     );
 
-    mmio mmio_uart(
+    reg_uart system_uart(
         .sys_clk(sys_clk),
         .uart_tx(uart_tx),
         .uart_rx(uart_rx),
@@ -124,10 +129,10 @@ module dfc64_fpga_full_harness #(
         .mem_write_n(mwe_set_n),
         .address(addr),
         .value_in(uio_out),
-        .value_out(mimo_out)
+        .value_out(uart_out)
     );
 
-    timer system_timer (
+    reg_timer system_timer (
         .clk(clk),
         .rst_n(rst_n),
         .mem_read_n(mre_set_n),
@@ -135,6 +140,21 @@ module dfc64_fpga_full_harness #(
         .address(addr),
         .value_in(uio_out),
         .value_out(timer_out)
+    );
+
+    reg_flash system_flash (
+        .sys_clk(sys_clk),
+        .clk(clk),
+        .rst_n(rst_n),
+        .mem_read_n(mre_set_n),
+        .mem_write_n(mwe_set_n),
+        .address(addr),
+        .value_in(uio_out),
+        .value_out(flash_out),
+        .flash_clk(flash_clk),
+        .flash_cs_n(flash_cs_n),
+        .flash_mosi(flash_mosi),
+        .flash_miso(flash_miso)
     );
 
     tt_um_samcooper_dfc64 user_project (

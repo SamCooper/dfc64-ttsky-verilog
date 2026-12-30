@@ -29,7 +29,7 @@ bool run(const char *name, double baud_error, bool pairs, double glitch_us, bool
         send(line, at, want.back(), bit);
         at += 10 * bit;
         if (pairs && i % 2 == 0) continue;       // the next character follows with no gap
-        at += 2 * MS + random() % 2000;          // the CPU needs about 0.35 ms per character
+        at += 2 * MS + random() % 2000;          // the CPU needs about 0.16 ms per character
         if (glitch_us && i % 5 == 4) { line.push_back({at, at + glitch_us * 27}); at += MS; }
         if (bad_stop && i % 5 == 4) { send(line, at, 0x55, bit, false); at += 2 * MS; }
     }

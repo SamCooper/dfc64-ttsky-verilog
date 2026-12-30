@@ -146,6 +146,121 @@ Jumpers allow an external clock, reset and design selection, to test the board w
 The chip's outputs are disconnected until its design is selected, so the active-low strobes (`LOAD_L_n`,
 `LOAD_H_n`, `ZP_CLR_n`, `MEM_WE_n`, `MEM_OE_n`) need pull-ups and `ADDR_INC` needs a pull-down. `NMI_n` needs a pull-up if it isn't used.
 
+## Chip connection
+
+The chip comes soldered to a 50 × 50 mm Tiny Tapeout breakout board, which plugs into this one through a 60-pin and a
+50-pin connector with 0.5 mm pitch. This was confirmed on 30 December 2026, and replaces the older breakout with 2.54 mm
+pin headers. The current design with these connectors is the
+[Sky130 breakout v3.2](https://github.com/TinyTapeout/breakout-pcb/tree/main/breakout-sky-qfn).
+
+The part numbers and pins here are from the breakout's KiCad files, and were checked against the
+[demo board v3.4](https://github.com/TinyTapeout/tt-demo-pcb). The two agree on every signal and power pin used here. Check
+for a newer version before ordering the PCB.
+
+### Connectors
+
+They are Hirose DF12N, 0.5 mm pitch, surface mount. This board has the headers, the same two parts as the demo board:
+
+| | On this board | LCSC part | Plugs into, on the breakout |
+|:--|:--|:--|:--|
+| 60-pin | DF12NB(5.0)-60DP-0.5V(51) | C2847989 | J1, DF12NB-60DS-0.5V(51) |
+| 50-pin | DF12NB(5.0)-50DP-0.5V(51) | [C3020266](https://www.lcsc.com/datasheet/C3020266.pdf) | J3, DF12NB-50DS-0.5V(51) |
+
+* **Height:** the (5.0) means that the boards sit 5 mm apart, so anything under the breakout must be lower than that.
+* **Position:** the two connectors must be placed exactly relative to each other. Seen from above with pin 1 of both at the
+  top, the 60-pin one is on the left. The centre of the 50-pin one is 38 mm to its right and 15 mm further down.
+* **Footprint:** use `TT_HRS_CARRIER_REVC` from the demo board's KiCad project. It has both connectors in one footprint,
+  already in the right places. It numbers the 60-pin connector's pads `L1`–`L60` and the 50-pin one's `R1`–`R50`.
+* **Room:** the breakout reaches 6 mm to the left of the 60-pin connector's centre and 22 mm above it, and the same 6 mm to
+  the right of the 50-pin connector's centre.
+* **Assembly:** have the board maker fit these two, as 0.5 mm pitch is hard to solder by hand.
+
+### Pins
+
+These are the views from above, with pin 1 at the top left.
+
+**60-pin connector, on the left:**
+
+| Pin | Left column | Right column | Pin |
+|--:|:--|--:|:--|
+| 1 | **3.3 V** | GND | 2 |
+| 3 | GND | GND | 4 |
+| 5 | D0 | Analogue 0 | 6 |
+| 7 | D1 | GND | 8 |
+| 9 | D2 | Analogue 1 | 10 |
+| 11 | GND | GND | 12 |
+| 13 | D3 | Analogue 2 | 14 |
+| 15 | D4 | GND | 16 |
+| 17 | D5 | Analogue 3 | 18 |
+| 19 | GND | GND | 20 |
+| 21 | D6 | Analogue 4 | 22 |
+| 23 | D7 | GND | 24 |
+| 25 | Unconnected | Analogue 5 | 26 |
+| 27 | GND | GND | 28 |
+| 29 | Unconnected | GND | 30 |
+| 31 | `IRQ_n` | GND | 32 |
+| 33 | `NMI_n` | GND | 34 |
+| 35 | GND | GND | 36 |
+| 37 | `ui[2]`, unused | Analogue 11 | 38 |
+| 39 | `ui[3]`, unused | GND | 40 |
+| 41 | `ui[4]`, unused | Analogue 10 | 42 |
+| 43 | GND | Reserved | 44 |
+| 45 | `ui[5]`, unused | Analogue 9 | 46 |
+| 47 | `ui[6]`, unused | GND | 48 |
+| 49 | `ui[7]`, unused | Analogue 8 | 50 |
+| 51 | GND | Reserved | 52 |
+| 53 | Reset (`rst_n`) | Analogue 7 | 54 |
+| 55 | GND | GND | 56 |
+| 57 | `CLK` | Analogue 6 | 58 |
+| 59 | GND | Reserved | 60 |
+
+**50-pin connector, on the right:**
+
+| Pin | Left column | Right column | Pin |
+|--:|:--|--:|:--|
+| 1 | GND | 5 V, not needed | 2 |
+| 3 | `uo[7]`, unused | 5 V, not needed | 4 |
+| 5 | `uo[6]`, unused | GND | 6 |
+| 7 | `ZP_CLR_n` | **3.3 V** | 8 |
+| 9 | `MEM_OE_n` | **3.3 V** | 10 |
+| 11 | GND | GND | 12 |
+| 13 | `MEM_WE_n` | Unconnected | 14 |
+| 15 | `ADDR_INC` | Reserved | 16 |
+| 17 | `LOAD_H_n` | Reserved | 18 |
+| 19 | `LOAD_L_n` | GND | 20 |
+| 21 | GND | Reserved | 22 |
+| 23 | Unconnected | Unconnected | 24 |
+| 25 | Unconnected | Reserved | 26 |
+| 27 | Unconnected | GND | 28 |
+| 29 | Reserved | Reserved | 30 |
+| 31 | Reserved | Unconnected | 32 |
+| 33 | GND | Unconnected | 34 |
+| 35 | Reserved | Reserved | 36 |
+| 37 | Reserved | GND | 38 |
+| 39 | Reserved | Reserved | 40 |
+| 41 | GND | Reserved | 42 |
+| 43 | `ctrl_sel_rst_n` | GND | 44 |
+| 45 | GND | `ctrl_ena` | 46 |
+| 47 | `ctrl_sel_inc` | GND | 48 |
+| 49 | Unconnected | Unconnected | 50 |
+
+* **Power:** this board supplies only 3.3 V. The breakout makes the 1.8 V for the chip's core from it, with its own
+  AP2112K-1.8 regulator. The 5 V pins lead only to resistors that aren't fitted on the breakout, so they can be left
+  unconnected.
+* **Design selection:** the breakout has 1 kΩ pull-downs on `ctrl_ena` and `ctrl_sel_rst_n`, so whatever drives them must
+  supply about 3.3 mA each. `ctrl_sel_inc` has none, so its pull-down goes on this board.
+* **Unused pins:** connect all the grounds, tie `ui[2]`–`ui[7]` to ground, and leave `uo[6]`, `uo[7]` and the reserved pins
+  unconnected. The analogue pins aren't used.
+
+## Testing without the chip
+
+The board will be built and tested before the chip is submitted, with the CPU's Verilog running in the Tang Nano. The
+FPGA then drives the bus and the strobes that the chip would drive, on the same pins, and uses the board's own address
+counters, RAM and ROM. The breakout must not be fitted at the same time.
+
+This tests everything except the chip's connection and its own delays. The FPGA responds faster than the chip will, so a
+top speed that works this way isn't proven for the chip.
+
 ## Expansion header
 
 The header carries D0–D7, A0–A15, `CLK`, reset, `MEM_OE_n`, `RAM_WE_n`, `IRQ_n`, 3.3 V, 5 V and several
@@ -265,9 +380,6 @@ The year is deliberate. Always print the name in full, never shortened or with o
 
 ## Still to decide
 
-* **Breakout board:** the plan is to use Tiny Tapeout's, but the connection waits for the version for this run. For
-  reference only, the SkyWater breakout v3.2 used two Hirose DF12NB 0.5 mm sockets underneath, needed only 3.3 V,
-  and had 1 kΩ pull-downs on `ctrl_ena` and `ctrl_sel_rst_n`.
 * **Data bus resistor value.**
 
 ## References

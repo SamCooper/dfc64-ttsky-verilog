@@ -1,4 +1,4 @@
-module timer (
+module reg_timer (
     input clk,
     input rst_n,
     input mem_read_n,

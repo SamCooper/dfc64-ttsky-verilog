@@ -268,7 +268,10 @@ CULL and VIEW are set once at the start.
 
 - Commands 1, 2 and 4 ignore the low byte of the address, and move the address on past the
   data when they finish. Command 3 leaves it alone.
-- Don't use the buffer while the busy bit is set.
+- Don't use the buffer while the busy bit is set. A command given while it is set is ignored.
+- An unknown command sets bit 6 of FLASH_STATUS. The next good command clears it.
+- The first version, for the [test image](disk-and-menu.md#flash-reader), has only command 1 and no FLASH_COUNT,
+  FLASH_DEST or unlock. Its buffer is read only.
 - The unlock step guards against a runaway program wiping the disk.
 - The FPGA can't write to the CPU's RAM, so programs are copied from the buffer by the CPU.
 

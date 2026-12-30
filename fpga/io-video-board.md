@@ -86,7 +86,8 @@ The computer starts at a command prompt, with a simple DOS to list and load file
 2–4 KB of ROM:
 
 * Commands: `DIR`, `LOAD`, `SAVE`, `RUN`, `DEL` and `RECV`. `MENU` could come later.
-* A directory of 128 entries of 32 bytes, filling one 4 KB block.
+* A directory of 128 entries of 32 bytes, filling one 4 KB block. The first is the disk label. The format is on the
+  [flash disk page](disk-and-menu.md#disk-format).
 * Files in consecutive 4 KB blocks, with a tidy-up command for gaps.
 * New entries use blank slots, and deleting marks an entry unused, to limit erases.
 
@@ -189,8 +190,10 @@ Pin 36 is the only one of these that is clock-capable.
 6. Tiles, then sprites
 7. Later-stage drawing commands, if there is room
 
-A prototype before the ASIC exists needs the CPU, RAM and ROM inside the FPGA too. With 4 KB of RAM and 8 KB of ROM those
-take 6 blocks, so the full design wouldn't fit in 26. A cut-down version without sprites might, but this hasn't been tried.
+The card is developed on the support board [before the chip exists](../docs/support-board.md#testing-without-the-chip), with
+the CPU running in the same FPGA. The CPU takes roughly 2,000 logic units and no block RAM, as the RAM and ROM are on the
+board. The block RAM estimate therefore still fits, but the logic would come to about 5,950–7,950 units, against a
+practical limit of 6,900. Tiles and sprites may have to wait until the CPU is in its own chip.
 
 ## Still to decide
 
