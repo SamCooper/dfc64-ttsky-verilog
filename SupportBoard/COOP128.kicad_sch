@@ -173,7 +173,7 @@
 			)
 		)
 		(instances
-			(project "DFC64_Support"
+			(project "COOP128"
 				(path "/e0983c4e-43ea-43ee-ba25-ff284bc6a60c"
 					(reference "H4")
 					(unit 1)
@@ -249,7 +249,7 @@
 			)
 		)
 		(instances
-			(project "DFC64_Support"
+			(project "COOP128"
 				(path "/e0983c4e-43ea-43ee-ba25-ff284bc6a60c"
 					(reference "H3")
 					(unit 1)
@@ -325,7 +325,7 @@
 			)
 		)
 		(instances
-			(project "DFC64_Support"
+			(project "COOP128"
 				(path "/e0983c4e-43ea-43ee-ba25-ff284bc6a60c"
 					(reference "H2")
 					(unit 1)
@@ -401,7 +401,7 @@
 			)
 		)
 		(instances
-			(project "DFC64_Support"
+			(project "COOP128"
 				(path "/e0983c4e-43ea-43ee-ba25-ff284bc6a60c"
 					(reference "H1")
 					(unit 1)
@@ -410,7 +410,7 @@
 		)
 	)
 	(sheet
-		(at 88.9 66.04)
+		(at 91.44 63.5)
 		(size 40.64 76.2)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -426,7 +426,7 @@
 		)
 		(uuid "0df39dd6-b902-40ad-9869-46dcb703b648")
 		(property "Sheetname" "Address Latch"
-			(at 88.9 65.3284 0)
+			(at 91.44 62.7884 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -437,7 +437,7 @@
 			)
 		)
 		(property "Sheetfile" "address.kicad_sch"
-			(at 88.9 142.8246 0)
+			(at 91.44 140.2846 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -448,7 +448,7 @@
 			)
 		)
 		(instances
-			(project "DFC64_Support"
+			(project "COOP128"
 				(path "/e0983c4e-43ea-43ee-ba25-ff284bc6a60c"
 					(page "7")
 				)
@@ -456,8 +456,8 @@
 		)
 	)
 	(sheet
-		(at 241.3 68.58)
-		(size 35.56 71.12)
+		(at 50.8 15.24)
+		(size 152.4 22.86)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
@@ -472,7 +472,7 @@
 		)
 		(uuid "25eba60a-e5ef-4d7f-8960-c786b36f94bd")
 		(property "Sheetname" "Video and IO"
-			(at 241.3 67.8684 0)
+			(at 50.8 14.5284 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -483,7 +483,7 @@
 			)
 		)
 		(property "Sheetfile" "video.kicad_sch"
-			(at 241.3 140.2846 0)
+			(at 50.8 38.6846 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -494,7 +494,7 @@
 			)
 		)
 		(instances
-			(project "DFC64_Support"
+			(project "COOP128"
 				(path "/e0983c4e-43ea-43ee-ba25-ff284bc6a60c"
 					(page "9")
 				)
@@ -502,8 +502,8 @@
 		)
 	)
 	(sheet
-		(at 45.72 40.64)
-		(size 157.48 10.16)
+		(at 50.8 45.72)
+		(size 152.4 10.16)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
@@ -518,7 +518,7 @@
 		)
 		(uuid "2d3e9693-04ef-429a-9d63-9f068dd00995")
 		(property "Sheetname" "Demo or Clock"
-			(at 45.72 39.9284 0)
+			(at 50.8 45.0084 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -529,7 +529,7 @@
 			)
 		)
 		(property "Sheetfile" "demo_conn.kicad_sch"
-			(at 45.72 51.3846 0)
+			(at 50.8 56.4646 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -540,7 +540,7 @@
 			)
 		)
 		(instances
-			(project "DFC64_Support"
+			(project "COOP128"
 				(path "/e0983c4e-43ea-43ee-ba25-ff284bc6a60c"
 					(page "5")
 				)
@@ -548,8 +548,8 @@
 		)
 	)
 	(sheet
-		(at 109.22 152.4)
-		(size 99.06 12.7)
+		(at 101.6 147.32)
+		(size 101.6 12.7)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
@@ -564,7 +564,7 @@
 		)
 		(uuid "80fe597b-953d-4012-9883-3a00a593b7e5")
 		(property "Sheetname" "IO Out"
-			(at 109.22 151.6884 0)
+			(at 101.6 146.6084 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -575,7 +575,7 @@
 			)
 		)
 		(property "Sheetfile" "io_out.kicad_sch"
-			(at 109.22 165.6846 0)
+			(at 101.6 160.6046 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -586,7 +586,7 @@
 			)
 		)
 		(instances
-			(project "DFC64_Support"
+			(project "COOP128"
 				(path "/e0983c4e-43ea-43ee-ba25-ff284bc6a60c"
 					(page "6")
 				)
@@ -594,8 +594,8 @@
 		)
 	)
 	(sheet
-		(at 27.94 99.06)
-		(size 38.1 35.56)
+		(at 50.8 63.5)
+		(size 35.56 76.2)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
@@ -610,7 +610,7 @@
 		)
 		(uuid "a8633263-99cf-431b-bd65-951ff1788c57")
 		(property "Sheetname" "Breakout Board"
-			(at 27.94 98.3484 0)
+			(at 50.8 62.7884 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -621,7 +621,7 @@
 			)
 		)
 		(property "Sheetfile" "breakout.kicad_sch"
-			(at 27.94 135.2046 0)
+			(at 50.8 140.2846 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -632,7 +632,7 @@
 			)
 		)
 		(instances
-			(project "DFC64_Support"
+			(project "COOP128"
 				(path "/e0983c4e-43ea-43ee-ba25-ff284bc6a60c"
 					(page "4")
 				)
@@ -640,8 +640,8 @@
 		)
 	)
 	(sheet
-		(at 142.24 66.04)
-		(size 88.9 68.58)
+		(at 137.16 63.5)
+		(size 66.04 76.2)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
@@ -656,7 +656,7 @@
 		)
 		(uuid "b342c459-1f55-4839-8fcd-0f438e19fcfa")
 		(property "Sheetname" "RAM and ROM"
-			(at 142.24 65.3284 0)
+			(at 137.16 62.7884 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -667,7 +667,7 @@
 			)
 		)
 		(property "Sheetfile" "ram_rom.kicad_sch"
-			(at 142.24 135.2046 0)
+			(at 137.16 140.2846 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -678,7 +678,7 @@
 			)
 		)
 		(instances
-			(project "DFC64_Support"
+			(project "COOP128"
 				(path "/e0983c4e-43ea-43ee-ba25-ff284bc6a60c"
 					(page "8")
 				)
@@ -686,54 +686,8 @@
 		)
 	)
 	(sheet
-		(at 45.72 20.32)
-		(size 182.88 10.16)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(stroke
-			(width 0.1524)
-			(type solid)
-		)
-		(fill
-			(color 0 0 0 0)
-		)
-		(uuid "e449c0bd-2737-4d95-a3a2-6196ffe0f530")
-		(property "Sheetname" "Clock and Reset"
-			(at 45.72 19.6084 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left bottom)
-			)
-		)
-		(property "Sheetfile" "clock.kicad_sch"
-			(at 45.72 31.0646 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left top)
-			)
-		)
-		(instances
-			(project "DFC64_Support"
-				(path "/e0983c4e-43ea-43ee-ba25-ff284bc6a60c"
-					(page "2")
-				)
-			)
-		)
-	)
-	(sheet
-		(at 27.94 165.1)
-		(size 45.72 17.78)
+		(at 50.8 147.32)
+		(size 45.72 12.7)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
@@ -748,7 +702,7 @@
 		)
 		(uuid "f1fee2a8-2725-4543-93b7-144b9a06be90")
 		(property "Sheetname" "Power"
-			(at 27.94 164.3884 0)
+			(at 50.8 146.6084 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -759,7 +713,7 @@
 			)
 		)
 		(property "Sheetfile" "power.kicad_sch"
-			(at 27.94 183.4646 0)
+			(at 50.8 160.6046 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -770,7 +724,7 @@
 			)
 		)
 		(instances
-			(project "DFC64_Support"
+			(project "COOP128"
 				(path "/e0983c4e-43ea-43ee-ba25-ff284bc6a60c"
 					(page "3")
 				)

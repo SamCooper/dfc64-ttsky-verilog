@@ -9679,7 +9679,7 @@
 		(property ki_fp_filters "MountingHole*")
 		(path "/69243c23-9776-4cd8-a11b-af5ad803d732")
 		(sheetname "/")
-		(sheetfile "DFC64_Support.kicad_sch")
+		(sheetfile "COOP128.kicad_sch")
 		(units
 			(unit
 				(name "A")
@@ -9783,7 +9783,7 @@
 		(property ki_fp_filters "MountingHole*")
 		(path "/8721a295-1e01-4b4d-b9d2-d15922508704")
 		(sheetname "/")
-		(sheetfile "DFC64_Support.kicad_sch")
+		(sheetfile "COOP128.kicad_sch")
 		(units
 			(unit
 				(name "A")
@@ -14105,7 +14105,7 @@
 		(property ki_fp_filters "MountingHole*")
 		(path "/1ea6b432-32ad-4972-aac4-300fb6e7686a")
 		(sheetname "/")
-		(sheetfile "DFC64_Support.kicad_sch")
+		(sheetfile "COOP128.kicad_sch")
 		(units
 			(unit
 				(name "A")
@@ -41205,7 +41205,7 @@
 		(property ki_fp_filters "MountingHole*")
 		(path "/2e515e1e-863a-464d-805e-e81d40b70272")
 		(sheetname "/")
-		(sheetfile "DFC64_Support.kicad_sch")
+		(sheetfile "COOP128.kicad_sch")
 		(units
 			(unit
 				(name "A")

@@ -30,5 +30,5 @@ fpga/build/out/
 fpga/**/__pycache__/
 fpga/build/good.txt
 fpga/build/report.txt
-SupportBoard/DFC64_Support-backups
+SupportBoard/COOP128-backups
 

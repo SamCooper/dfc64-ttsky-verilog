@@ -509,7 +509,7 @@
     "pinned_symbol_libs": []
   },
   "meta": {
-    "filename": "DFC64_Support.kicad_pro",
+    "filename": "COOP128.kicad_pro",
     "version": 3
   },
   "net_settings": {
@@ -677,7 +677,7 @@
     "subpart_id_separator": 0,
     "top_level_sheets": [
       {
-        "filename": "DFC64_Support.kicad_sch",
+        "filename": "COOP128.kicad_sch",
         "name": "Root",
         "uuid": "e0983c4e-43ea-43ee-ba25-ff284bc6a60c"
       }
@@ -689,10 +689,6 @@
     [
       "e0983c4e-43ea-43ee-ba25-ff284bc6a60c",
       "Root"
-    ],
-    [
-      "e449c0bd-2737-4d95-a3a2-6196ffe0f530",
-      "Clock and Reset"
     ],
     [
       "f1fee2a8-2725-4543-93b7-144b9a06be90",

@@ -1,12 +1,11 @@
 # To do
 
-What is left to do on the S6502C and the COOP128, in the order we plan to do it. Tick items off as they are finished, and move them if the
-plan changes. The details are in the linked pages.
+What is left to do on the S6502C and the COOP128, in the order we plan to do it. Tick items off as they are finished, and
+move them if the plan changes. The details are in the linked pages.
 
-The first job is loading programs from flash, on the Tang Nano alone. Then comes the support board, tested with the [CPU
-running in the FPGA](docs/support-board.md#testing-without-the-chip) in place of the chip. The chip is submitted only
-after that, so anything the board shows up can still be fixed in its Verilog. No Tiny Tapeout shuttle has been chosen
-yet.
+Loading programs from flash works, on the Tang Nano alone. Next comes the support board, tested with the [CPU running in
+the FPGA](docs/support-board.md#testing-without-the-chip) in place of the chip. The chip is submitted only after that, so
+anything the board shows up can still be fixed in its Verilog. No Tiny Tapeout shuttle has been chosen yet.
 
 ## 1. Load programs from flash
 
@@ -25,13 +24,20 @@ This only needs the Tang Nano. The disk format, memory rules and ROM calls are o
 - [x] Convert `echo` to run from the disk: `fpga/programs/disk/echo.asm`.
 - [x] Convert `hello` and `wozmon` the same way.
 - [x] Load and run each of them on the real board.
+- [ ] Build and upload the image and the disk again, together, now that they are renamed. The new menu doesn't accept the
+      old disk label.
 
 ## 2. Settle what the schematic needs
 
 - [x] Run the [self-test](fpga/README.md#self-test) on the Tang Nano with the shorter `BRK` and `JSR`. Expect
       `CPU clocks in the tests: 46918`.
-- [ ] Look up how quickly the ROM lets go of the bus after a read, then choose the
+- [x] Look up how quickly the ROM lets go of the bus after a read, then choose the
       [data bus resistor](docs/support-board.md#data-bus-series-resistors) value.
+- [ ] Design the power supply: where the 5 V comes from, whether the board needs its own 3.3 V regulator, and how much
+      current everything needs.
+- [ ] Choose the pull-up and pull-down values.
+- [ ] Decide the [expansion header](docs/support-board.md#expansion-header): the connector, its pin order, and how many
+      slots.
 - [ ] When the panel arrives, work through its [checks](docs/support-board.md#checks), starting with which side the
       contacts are on.
 - [ ] Show a test pattern on the panel, using the Tang Nano's own connector. This proves the panel, its pixel clock and
@@ -41,8 +47,8 @@ This only needs the Tang Nano. The disk format, memory rules and ROM calls are o
 ## 3. Build the support board
 
 - [ ] Draw the new schematic in KiCad. The files in `SupportBoard/` are an earlier design.
-- [ ] Review the schematic against the [support board page](docs/support-board.md): decoder, bank register, write gate, pull-ups and
-      pull-downs, level shifters, and connector pin order and positions.
+- [ ] Review the schematic against the [support board page](docs/support-board.md): decoder, bank register, write gate,
+      power supply, series resistors, pull-ups and pull-downs, level shifters, and connector pin order and positions.
 - [ ] Order the [parts](#parts-to-buy), starting with the ones that take longest to arrive.
 - [ ] Lay out the PCB, review it, and order it.
 - [ ] Assemble the board. Test the power supplies first, then the backlight with a dummy load, before fitting the panel.
@@ -56,6 +62,7 @@ This only needs the Tang Nano. The disk format, memory rules and ROM calls are o
 - [ ] Run a simple ROM that sends text over the serial port, at the slowest clock.
 - [ ] Check the [write data timing](docs/support-board.md#ram-write-enable) with a scope on `RAM_WE_n` and a data line, at
       the RAM's pins. The data must not change until `RAM_WE_n` has risen.
+- [ ] Look for ringing on `CLK` and `RAM_WE_n` with the scope, and change their 33 Ω resistors if needed.
 - [ ] Run the self-test and compare its clock count with the test image's.
 - [ ] Raise the clock a step at a time, up to 8.44 MHz. The real chip will be slower to respond than the FPGA, so passing
       here doesn't prove the top speed for the chip.
@@ -85,6 +92,7 @@ This only needs stage 4 to be done, so it can run alongside stage 5 if a shuttle
 - [ ] Freeze the Verilog, with any fixes from testing the board.
 - [ ] Harden the frozen design. The last local run (11 November) is older than the current Verilog. It had no DRC, LVS or
       antenna errors, but missed setup timing by 1.9 ns on the data outputs at the slow corner, with a 20 ns clock.
+      Generate the hardening configuration again first, as the local copy has the old file names.
 - [ ] Settle the tile size. It is temporarily 1×2, which was about 46% full in that run.
 - [ ] Set the clock period for hardening, and `clock_hz` in `info.yaml` (now 0). The board needs 8.44 MHz at most.
 - [ ] Use the new timing report to replace the 25 ns estimate for the chip in the
@@ -155,3 +163,4 @@ For one support board. Buy spares of anything small. Tick a part off when it is 
   0.5 mm connectors. The support board supplies it with 3.3 V only.
 - The [bus overlap](docs/support-board.md#data-bus-series-resistors) and the
   [`MEM_WE_n` glitch](docs/support-board.md#ram-write-enable) are handled on the board. The chip isn't changed for them.
+- The data bus series resistors are 100 Ω.

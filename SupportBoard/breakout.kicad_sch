@@ -3460,7 +3460,7 @@
 			(uuid "61e06890-734e-487f-992b-59ca46175a86")
 		)
 		(instances
-			(project "DFC64_Support"
+			(project "COOP128"
 				(path "/e0983c4e-43ea-43ee-ba25-ff284bc6a60c/a8633263-99cf-431b-bd65-951ff1788c57"
 					(reference "#PWR01")
 					(unit 1)
@@ -3541,7 +3541,7 @@
 			(uuid "083cc577-76b6-4637-91f4-72e3305449cf")
 		)
 		(instances
-			(project "DFC64_Support"
+			(project "COOP128"
 				(path "/e0983c4e-43ea-43ee-ba25-ff284bc6a60c/a8633263-99cf-431b-bd65-951ff1788c57"
 					(reference "J7")
 					(unit 1)
@@ -3734,7 +3734,7 @@
 			(uuid "b6ed2a1f-8368-48e2-a28d-c6843bb4aa5c")
 		)
 		(instances
-			(project "DFC64_Support"
+			(project "COOP128"
 				(path "/e0983c4e-43ea-43ee-ba25-ff284bc6a60c/a8633263-99cf-431b-bd65-951ff1788c57"
 					(reference "TT_CON1")
 					(unit 1)
@@ -3927,7 +3927,7 @@
 			(uuid "b6ed2a1f-8368-48e2-a28d-c6843bb4aa5d")
 		)
 		(instances
-			(project "DFC64_Support"
+			(project "COOP128"
 				(path "/e0983c4e-43ea-43ee-ba25-ff284bc6a60c/a8633263-99cf-431b-bd65-951ff1788c57"
 					(reference "TT_CON2")
 					(unit 1)
@@ -4005,7 +4005,7 @@
 			(uuid "fd6b07c5-d00c-4595-bed4-08c2dc3f7f90")
 		)
 		(instances
-			(project "DFC64_Support"
+			(project "COOP128"
 				(path "/e0983c4e-43ea-43ee-ba25-ff284bc6a60c/a8633263-99cf-431b-bd65-951ff1788c57"
 					(reference "#PWR08")
 					(unit 1)
@@ -4083,7 +4083,7 @@
 			(uuid "b11a9df5-8f59-471f-88e0-95eb3df9c5cf")
 		)
 		(instances
-			(project "DFC64_Support"
+			(project "COOP128"
 				(path "/e0983c4e-43ea-43ee-ba25-ff284bc6a60c/a8633263-99cf-431b-bd65-951ff1788c57"
 					(reference "#PWR011")
 					(unit 1)
