@@ -122,16 +122,48 @@ settling. The gate allows a write only in the second half of the clock, while `C
 * The FPGA doesn't need the gated signal. It captures writes on the rising edge of `CLK`.
 * `CLK` for this gate comes from the trace that feeds the CPU, close to it.
 * If the clock is stopped, it must stop high.
+* Fit **33 Ω** in series at the gate's output, to stop ringing from causing a false write. It delays the end of the write
+  by about 1 ns. That is safe for the address: no microcode step writes and changes the address in the same clock, so
+  the address stays put for another whole clock. The RAM needs no data hold time, but the data must not change before
+  `RAM_WE_n` rises, so check that on the real board.
 
 ### Data bus series resistors
 
 Most reads are followed at once by a clock in which the CPU drives the bus, usually to send the next
-address. The memory takes time to let go after `MEM_OE_n` rises (up to 18 ns for the RAM), so for a moment
-both can drive the bus.
+address. The memory takes time to let go after `MEM_OE_n` rises: up to 15 ns for the 55 ns ROM, and up to 18 ns for
+the RAM. For that moment both can drive the bus.
 
-A resistor of 47–100 Ω in series with each data pin of the RAM, the ROM and the FPGA limits the current
-during that overlap. They go at the device's end of the trace. The larger values slow reads slightly, so the
-final value depends on the read timing below. Expansion cards should fit their own.
+Fit **100 Ω** in series with each data pin of the RAM, the ROM and the FPGA, at the device's end of the trace. Expansion
+cards should fit their own.
+
+| Resistor | Most current per pin in the overlap | Delay added to a read | Margin left at 8.44 MHz |
+|:--|:--|:--|:--|
+| 47 Ω | 70 mA | 2 ns | 16 ns |
+| 68 Ω | 49 mA | 3 ns | 15 ns |
+| 100 Ω | 33 mA | 5 ns | 13 ns |
+
+The current is the worst case, 3.3 V across the resistor alone. The drivers' own resistance makes it lower. The delay
+assumes 70 pF on each data line, which is an estimate. The margin is from the [read timing](#read-timing) below.
+
+The figures from the datasheets are:
+
+| | RAM | ROM |
+|:--|:--|:--|
+| Longest time to let go after `MEM_OE_n` rises | 18 ns | 15 ns (25 ns for the SST39VF010) |
+| Output current, absolute maximum | 20 mA | 50 mA, one output for up to a second |
+| Data pin capacitance, maximum | 10 pF | 12 pF |
+| Load used to measure the access time | 30 pF | 30 pF |
+
+* **RAM current:** the worst case of 33 mA is above the RAM's 20 mA. Staying under 20 mA takes 165 Ω in total, so the two
+  drivers must add about 65 Ω. They probably do, but no datasheet promises it. The overlap lasts at most 18 ns.
+* **If you want to be sure of 20 mA:** 180 Ω needs no help from the drivers. It adds about 9 ns to a read, which leaves
+  about 9 ns at 8.44 MHz.
+* **Bus load:** the bus is heavier than the 30 pF used for the access times, so a real read may be slightly slower than the
+  table shows.
+
+Sources: SST39LF010 datasheet
+[DS20005023E](https://ww1.microchip.com/downloads/aemDocuments/documents/MPD/ProductDocuments/DataSheets/SST39LF010-SST39LF020-SST39LF040-SST39VF010-SST39VF020-SST39VF040-Data-Sheet-DS20005023.pdf),
+and CY62128EV30 datasheet 38-05579 revision N.
 
 ### Read timing
 
@@ -143,12 +175,15 @@ With the 55 ns ROM, that is spent roughly as follows:
 | Address counters change and the chip select settles | 20 ns |
 | ROM access | 55 ns |
 | Chip's pads, and the path through the CPU's ALU to its registers | 25 ns |
-| Margin | 18 ns |
+| Margin, before the data bus resistors | 18 ns |
+
+The [data bus resistors](#data-bus-series-resistors) take about 5 ns of the margin, which leaves about 13 ns.
 
 The chip's own delay is the least certain figure, so check the top speed on the real board. The next speed down,
 4.22 MHz, gives a clock of 237 ns.
 
-* **70 ns ROM:** the SST39VF010 would leave only about 3 ns at the top speed. It is fine at 4.22 MHz.
+* **70 ns ROM:** the SST39VF010 would leave no margin at the top speed, once the resistors are counted. It is fine at
+  4.22 MHz.
 * **74HC logic:** at 3.3 V the first step would take about 90 ns, which is too slow for the top speed.
 
 ## Clock, reset and design selection
@@ -156,6 +191,10 @@ The chip's own delay is the least certain figure, so check the top speed on the 
 The FPGA provides all three:
 
 * **Clock:** four speeds from 1.05 to 8.44 MHz, starting at the slowest, plus single-step.
+* **Clock resistor:** fit **33 Ω** in series with `CLK`, right at the FPGA's pin. `CLK` feeds the CPU, the five 74LVC163s,
+  the write gate and the expansion header, and ringing on it could count as an extra clock edge. Route it as one trace
+  that passes each of them in turn, with short branches. An external clock joins at the jumper, after this resistor,
+  so it needs its own.
 * **Reset:** a resistor of about 10 kΩ to ground holds the CPU in reset while the FPGA configures. One of the
   Tang Nano's buttons is the reset button. Check that nothing on the Tang Nano pulls the reset pin high.
 * **Design selection:** the FPGA steps the Tiny Tapeout chip to the DFC64 design at power-up, through a one-way
@@ -407,10 +446,6 @@ The year is deliberate. Always print the name in full, never shortened or with o
   grounds.
 * **First chip test:** design 0 on Tiny Tapeout's GF0p2 chip is a ROM that identifies the chip. If this run has one,
   read it with a Pico before trying the CPU.
-
-## Still to decide
-
-* **Data bus resistor value.**
 
 ## References
 

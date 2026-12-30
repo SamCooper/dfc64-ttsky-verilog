@@ -43,8 +43,7 @@ This only needs the Tang Nano. The disk format, memory rules and ROM calls are o
 - [ ] Draw the new schematic in KiCad. The files in `SupportBoard/` are an earlier design.
 - [ ] Review the schematic against the [support board page](docs/support-board.md): decoder, bank register, write gate, pull-ups and
       pull-downs, level shifters, and connector pin order and positions.
-- [ ] Order the parts with long lead times. The ROM is listed at 6 weeks. Check the stock of the two
-      [breakout connectors](docs/support-board.md#connectors).
+- [ ] Order the [parts](#parts-to-buy), starting with the ones that take longest to arrive.
 - [ ] Lay out the PCB, review it, and order it.
 - [ ] Assemble the board. Test the power supplies first, then the backlight with a dummy load, before fitting the panel.
 
@@ -55,6 +54,8 @@ This only needs the Tang Nano. The disk format, memory rules and ROM calls are o
 - [ ] Add the `BANK` register to the FPGA, and test all seven [RAM banks](docs/support-board.md#banked-ram). ROM programs
       that use `$4000`–`$7FFF`, such as the self-test, must first select bank 1.
 - [ ] Run a simple ROM that sends text over the serial port, at the slowest clock.
+- [ ] Check the [write data timing](docs/support-board.md#ram-write-enable) with a scope on `RAM_WE_n` and a data line, at
+      the RAM's pins. The data must not change until `RAM_WE_n` has risen.
 - [ ] Run the self-test and compare its clock count with the test image's.
 - [ ] Raise the clock a step at a time, up to 8.44 MHz. The real chip will be slower to respond than the FPGA, so passing
       here doesn't prove the top speed for the chip.
@@ -95,8 +96,58 @@ This only needs stage 4 to be done, so it can run alongside stage 5 if a shuttle
 ## 7. Bring up the real chip
 
 - [ ] Connect the chip to the board, and add the design selection sequence to the FPGA.
-- [ ] Take the CPU out of the FPGA image, and repeat the tests from stage 4 on the chip.
+- [ ] Take the CPU out of the FPGA image, and repeat the tests from stage 4 on the chip. Include the
+      write data timing, as the chip's delays differ from the FPGA's.
 - [ ] Bring up the video card, keyboard and disk with the chip.
+
+## Parts to buy
+
+For one support board. Buy spares of anything small. Tick a part off when it is ordered.
+
+**Order first:**
+
+- [ ] ROM: SST39LF010-55-4C-NHE. It is listed at 6 weeks. Not the SST39SF010A, which is a 5 V part.
+- [ ] 60-pin breakout connector: DF12NB(5.0)-60DP-0.5V(51), LCSC C2847989. Check the stock.
+- [ ] 50-pin breakout connector: DF12NB(5.0)-50DP-0.5V(51), LCSC C3020266. Check the stock.
+
+**Chips:**
+
+- [ ] RAM: CY62128EV30LL-45SXI, in the wide SOIC-32 package.
+- [ ] 5 × 74LVC163: four for the address, one for the RAM bank.
+- [ ] 1 × 74LVC00, the address decoder.
+- [ ] 1 × 74LVC1G32, the RAM write gate.
+- [ ] 1 × one-way level shifter with 4 channels, 1.8 V to 3.3 V, such as a TXU0304.
+- [ ] 1 × keyboard level shifter, such as a TXS0102.
+- [ ] 1 × backlight driver, such as a TPS61169, with the inductor, diode and capacitors from its datasheet.
+
+**Resistors and capacitors:**
+
+- [ ] 24 × 100 Ω, for the [data bus](docs/support-board.md#data-bus-series-resistors): 8 each for the RAM, ROM and FPGA.
+- [ ] 24 × 33 Ω: 20 for the panel, and one each for `CLK`, the external clock, `RAM_WE_n` and `ctrl_sel_inc`. At least the
+      8 for FPGA pins 68–75 must be separate resistors, not arrays.
+- [ ] Plenty of 0 Ω, in the same package size, to replace any 33 Ω that turn out not to be needed. Keep the 100 Ω ones on the
+      data bus: they limit the current when two chips drive it at once.
+- [ ] Pull-ups and pull-downs: about 12, including 10 kΩ for reset. The other values aren't chosen yet.
+- [ ] Backlight: 6.2 Ω, 10 kΩ and 180 kΩ, and a 10 kΩ knob.
+- [ ] Decoupling capacitors: normally 100 nF for each chip, plus some larger ones for the supplies.
+
+**Connectors and sockets:**
+
+- [ ] PLCC-32 socket for the ROM.
+- [ ] 40-pin, 0.5 mm FPC connector for the panel. First find which side the panel's contacts are on.
+- [ ] Sockets for the Tang Nano's two rows of pins.
+- [ ] PS/2 socket for the keyboard.
+- [ ] Header for the expansion cards, and pin headers and jumpers.
+- [ ] Power: a 5 V input connector and a 3.3 V regulator, if the board needs its own. The supply isn't designed yet.
+
+**Tools:**
+
+- [ ] A programmer that supports the SST39LF010, with a PLCC-32 adapter, if you don't have one.
+
+**Already have or ordered:**
+
+- [x] Tang Nano 9K.
+- [x] Panel: ER-TFT043A1-7, ordered on 27 December 2026.
 
 ## Decided
 
