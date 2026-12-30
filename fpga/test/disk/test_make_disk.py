@@ -17,7 +17,7 @@ FPGA = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(FPGA / "build"))
 import make_disk as builder  # noqa: E402
 
-LABEL = b"\x01\x00DFC64 DISK 1    " + b"\xFF" * 14
+LABEL = b"\x01\x00COOP128 DISK 1  " + b"\xFF" * 14
 
 
 def run(*args):
@@ -139,7 +139,7 @@ def test_building_from_a_list(tmp_path):
     assert listing.returncode == 1 and listing.stdout.count("BAD") == 1
     output.write_bytes(b"\xFF" * 8192)
     listing = run("--list", output)
-    assert listing.returncode == 1 and "not a DFC64 disk" in listing.stderr
+    assert listing.returncode == 1 and "not a COOP128 disk" in listing.stderr
 
 
 @pytest.mark.parametrize("text, message", [

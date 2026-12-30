@@ -584,7 +584,7 @@ nmi_entry:
         rti
 
 msg_title:
-        .byte 13, 10, "DFC64 self-test", 13, 10, 0
+        .byte 13, 10, "S6502C self-test", 13, 10, 0
 msg_ok:
         .byte "ok", 13, 10, 0
 msg_test_fail:

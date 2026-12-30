@@ -1,4 +1,4 @@
-module dfc64_data_path (
+module s6502c_data_path (
     input  wire        clk,
     input  wire        rst_n,
     
@@ -41,7 +41,7 @@ module dfc64_data_path (
     assign mem_out = alu_result;
 
     // 2. THE REGISTER FILE (Storage)
-    dfc64_reg_file regfile (
+    s6502c_reg_file regfile (
         .clk(clk),
         .rst_n(rst_n),
         .dec_sp(dec_sp),

@@ -1,7 +1,7 @@
 ; Echoes every character it receives, until Esc is pressed. Runs from the flash disk.
 ; programs/echo.asm is the version that runs from ROM.
 
-        .include "../dfc64.inc"
+        .include "../coop128.inc"
 
 ESC     = 27
 ENTER   = 13

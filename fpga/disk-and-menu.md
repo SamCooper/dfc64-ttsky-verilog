@@ -13,7 +13,7 @@ first version only reads the disk. A PC writes it.
 | Flash reader | `src/reg_flash.v` |
 | Flash reader tests | `test/flash/`, run with `test/run_flash.sh` |
 | Menu ROM | `programs/menu.asm`, tested by `test/menu/` and `test/run_disk.sh` |
-| ROM call addresses, for programs to include | `programs/dfc64.inc` |
+| ROM call addresses, for programs to include | `programs/coop128.inc` |
 | Disk builder | `build/make_disk.py`, tested by `test/disk/` |
 | Upload and backup scripts | `build/upload_disk.sh`, `build/backup_flash.sh` |
 | Programs on the disk | `programs/disk/`, listed in `programs/disk.txt` |
@@ -90,10 +90,10 @@ also work when the screen and keyboard replace the serial port.
 
 `$FF0F`–`$FF2F` is reserved for more calls. A new line is sent as 13, 10. The Enter key arrives as 13.
 
-`programs/dfc64.inc` has these names, and the interrupt addresses below. A small program looks like this:
+`programs/coop128.inc` has these names, and the interrupt addresses below. A small program looks like this:
 
 ```
-        .include "dfc64.inc"
+        .include "coop128.inc"
         .org $0400
         lda #<text
         ldx #>text
@@ -151,7 +151,7 @@ one file. This is the layout of one entry:
 | 29–31 | Reserved, `$FF` |
 
 * **Numbers** are low byte first.
-* **The disk label**, entry 0, has the name `DFC64 DISK 1`, where the 1 is the format version. Its state is `$01`, its type
+* **The disk label**, entry 0, has the name `COOP128 DISK 1`, where the 1 is the format version. Its state is `$01`, its type
   is `$00`, and its bytes 18–31 are `$FF`. If it doesn't match, the menu reports that there is no disk, instead of listing
   whatever the flash holds.
 * **The state values** only ever change bits from 1 to 0, so a file can be added or deleted without erasing the
@@ -185,7 +185,7 @@ in the FPGA's internal flash. To put a backup back, run
 ## Menu
 
 ```
-DFC64 menu
+COOP128 menu
 1 echo
 2 hello
 3 wozmon

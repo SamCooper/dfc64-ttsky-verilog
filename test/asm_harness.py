@@ -25,7 +25,7 @@ def _vasm():
     bundled = os.path.join(_HERE, "..", "tools", "vasm", "vasm6502_oldstyle")
     return os.environ.get("VASM") or (bundled if os.access(bundled, os.X_OK) else "vasm6502_oldstyle")
 
-# DFC64 clocks per 6502 cycle used for the timeout budget. Not known yet, so this is
+# S6502C clocks per 6502 cycle used for the timeout budget. Not known yet, so this is
 # deliberately generous; override with the environment variable once measured.
 CLOCKS_PER_CYCLE = int(os.environ.get("ASM_CLOCKS_PER_CYCLE", "8"))
 TIMEOUT_MARGIN = 2           # budget multiplier on top of the expected clocks

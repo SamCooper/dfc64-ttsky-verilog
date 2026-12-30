@@ -4,7 +4,7 @@
 #include <cstdio>
 #include <random>
 #include <vector>
-#include "Vdfc64_fpga_full_harness.h"
+#include "Vcoop128_fpga_full_harness.h"
 #include "verilated.h"
 
 const double MS = 27000, BIT = 27e6 / 115200;    // in sys_clk cycles
@@ -34,7 +34,7 @@ bool run(const char *name, double baud_error, bool pairs, double glitch_us, bool
         if (bad_stop && i % 5 == 4) { send(line, at, 0x55, bit, false); at += 2 * MS; }
     }
 
-    Vdfc64_fpga_full_harness top;
+    Vcoop128_fpga_full_harness top;
     top.uart_rx = 1;
     top.sys_rst_n = 0;
     size_t next = 0;

@@ -2,8 +2,8 @@
 
 A Sipeed Tang Nano 9K (Gowin GW1NR-9) is used in two ways over the life of the project:
 
-1. **Test image (now).** The FPGA runs the DFC64 CPU itself, together with models of all the support
-   hardware, so it replaces the chip and the support board. This tests the CPU on real hardware before
+1. **Test image (now).** The FPGA runs the S6502C CPU itself, together with models of the rest
+   of the COOP128's hardware, so it replaces the chip and the support board. This tests the CPU on real hardware before
    the ASIC is fabricated. The rest of this page describes this image.
 2. **I/O and video board (planned).** Once the support PCB exists, the FPGA becomes the I/O and video card on
    the real chip's bus. See [I/O and video board](#io-and-video-board) at the end of this page.
@@ -26,7 +26,7 @@ support board is modelled in the FPGA around it, in `fpga/src/`:
 
 | File | Role |
 |:--|:--|
-| `dfc64_fpga_full_harness.v` | Top level: clock divider, reset, address register, memory decode, and the CPU (`tt_um_samcooper_dfc64`) |
+| `coop128_fpga_full_harness.v` | Top level: clock divider, reset, address register, memory decode, and the CPU (`tt_um_samcooper_s6502c`) |
 | `latch.v` | One byte of the address register (behaves like a pair of 74x163 counters, as on the support board), loaded by `LOAD_L_n`/`LOAD_H_n`, stepped by `ADDR_INC`, cleared by `ZP_CLR_n` |
 | `ram.v`, `rom.v` | 32 KB RAM and 16 KB ROM (the ROM is loaded from `build/out/rom.hex`) |
 | `reg_uart.v` | Memory-mapped UART registers |
@@ -122,10 +122,10 @@ build/monitor.sh
 Then press the board's reset button. It should print:
 
 ```
-DFC64 disk label test
+COOP128 disk label test
 01 00 44 46 43 36 34 20 44 49 53 4B 20 31 20 20
 20 20 FF FF FF FF FF FF FF FF FF FF FF FF FF FF
-PASS: this is a DFC64 disk
+PASS: this is a COOP128 disk
 ```
 
 If every byte is `FF` or `00`, either no disk has been written or the flash pins are wrong. If the bytes look shifted, such
@@ -140,7 +140,7 @@ A run takes about 12 seconds. Build it with
 button to see a run from the beginning:
 
 ```
-DFC64 self-test
+S6502C self-test
 1/153 adc_abs ok
 2/153 adc_abs_x ok
 ...

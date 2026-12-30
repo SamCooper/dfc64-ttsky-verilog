@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate src/dfc64_control_unit.v.
+"""Generate src/s6502c_control_unit.v.
 
 The control unit is assembled from
   * fixed Verilog fragments (src/fragments/*.vfrag), and
@@ -13,12 +13,12 @@ assigns together; adding an opcode to the JSON adds its ROM stages and its dispa
 case. ROM addresses of the opcode stages are allocated sequentially from
 FIRST_OPCODE_ADDR; the dispatch address of an opcode is its first stage.
 
-It also writes src/opcode_cycles.json: the DFC64 clock cycles of every opcode (fetch
+It also writes src/opcode_cycles.json: the S6502C clock cycles of every opcode (fetch
 plus its stages), keyed by opcode byte, for the test completeness report.
 
 The two JSON files are rewritten in a compact one-line-per-stage layout on every run.
 
-Do not edit src/dfc64_control_unit.v by hand - edit the fragments, the JSON or this
+Do not edit src/s6502c_control_unit.v by hand - edit the fragments, the JSON or this
 script and re-run it (the test Makefile does so before compiling).
 """
 import json
@@ -31,8 +31,8 @@ SRC_DIR = os.path.dirname(os.path.abspath(__file__))
 FRAGMENT_DIR = os.path.join(SRC_DIR, "fragments")
 FIXED_STAGES_JSON = os.path.join(FRAGMENT_DIR, "fixed_stages.json")
 OPCODE_STAGES_JSON = os.path.join(SRC_DIR, "opcode_stages.json")
-OPCODES_VERILOG = os.path.join(SRC_DIR, "dfc64_opcodes.v")
-DEST = os.path.join(SRC_DIR, "dfc64_control_unit.v")
+OPCODES_VERILOG = os.path.join(SRC_DIR, "s6502c_opcodes.v")
+DEST = os.path.join(SRC_DIR, "s6502c_control_unit.v")
 CYCLES_JSON = os.path.join(SRC_DIR, "opcode_cycles.json")
 
 FIRST_OPCODE_ADDR = 0x10
@@ -83,7 +83,7 @@ def known_symbols():
 
 
 def opcode_values():
-    """{OP_NAME: byte} parsed from dfc64_opcodes.v."""
+    """{OP_NAME: byte} parsed from s6502c_opcodes.v."""
     with open(OPCODES_VERILOG) as f:
         text = f.read()
     return {m.group(1): int(m.group(2), 16)
@@ -192,7 +192,7 @@ def gen_rom(ctx):
         addr = FIRST_OPCODE_ADDR
         name = op["id"]
         if name not in ctx["opcodes"]:
-            raise GenError(f"opcode id {name!r} is not defined in dfc64_opcodes.v")
+            raise GenError(f"opcode id {name!r} is not defined in s6502c_opcodes.v")
         if name in seen:
             raise GenError(f"opcode {name} appears twice in opcode_stages.json")
         seen.add(name)
@@ -272,7 +272,7 @@ SOURCES = [
 
 
 def opcode_cycles(ctx):
-    """{opcode byte: (OP name, DFC64 clock cycles)} for every opcode in the stage JSON.
+    """{opcode byte: (OP name, S6502C clock cycles)} for every opcode in the stage JSON.
 
     cycles = fixed fetch stages executed before this opcode's dispatch + its own stages.
     The fetch stages are walked from ROM address 0 up to the stage whose uJump is

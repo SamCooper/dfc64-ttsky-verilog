@@ -1,6 +1,6 @@
 # To do
 
-What is left to do on DFC64, in the order we plan to do it. Tick items off as they are finished, and move them if the
+What is left to do on the S6502C and the COOP128, in the order we plan to do it. Tick items off as they are finished, and move them if the
 plan changes. The details are in the linked pages.
 
 The first job is loading programs from flash, on the Tang Nano alone. Then comes the support board, tested with the [CPU

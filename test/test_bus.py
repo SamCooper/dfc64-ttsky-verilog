@@ -3,7 +3,7 @@
 
 """Bus test suite implementing test/features/bus_latching.feature.
 
-Pin mapping (per the `assign uo_out` in src/dfc64_cpu.v). The pins drive the
+Pin mapping (per the `assign uo_out` in src/s6502c_cpu.v). The pins drive the
 external address register and the memory (active LOW unless noted):
     uo_out[0] = LOAD_L_n (load low byte)          uo_out[1] = LOAD_H_n (load high byte)
     uo_out[2] = ADDR_INC (increment, active HIGH) uo_out[3] = MEM_WE_n

@@ -1,6 +1,6 @@
 ; For test/run_disk.sh: a program of several pages, loaded partly into the second 16 KB of RAM, which returns
 ; with EXIT. The checksum covers the padding.
-        .include "../../../programs/dfc64.inc"
+        .include "../../../programs/coop128.inc"
         .org $3A80
         jmp start
         .org $4500

@@ -19,7 +19,7 @@ import make_disk as builder  # noqa: E402
 import sim6502  # noqa: E402
 
 I, D = sim6502.I, sim6502.D
-MENU, PROMPT = "\r\nDFC64 menu\r\n", "Run which program? "
+MENU, PROMPT = "\r\nCOOP128 menu\r\n", "Run which program? "
 RETRY = "Press a key to try again\r\n"
 
 
@@ -106,11 +106,11 @@ def rom(tmp_path_factory):
 @pytest.fixture
 def program(tmp_path):
     """Assembles a program: (name, load address, bytes) for make_disk."""
-    shutil.copy(FPGA / "programs/dfc64.inc", tmp_path)
+    shutil.copy(FPGA / "programs/coop128.inc", tmp_path)
 
     def make(name, code, org="$0400"):
         source = tmp_path / f"{name}.asm"
-        source.write_text(f'        .include "dfc64.inc"\n        .org {org}\n{code}\n')
+        source.write_text(f'        .include "coop128.inc"\n        .org {org}\n{code}\n')
         return (name, *builder.assemble(source))
     return make
 
@@ -371,7 +371,7 @@ def test_echo(rom):
 
 
 def test_call_addresses_match_the_include_file(rom):
-    calls = [int(line.split("$")[1][:4], 16) for line in (FPGA / "programs/dfc64.inc").read_text().splitlines()
+    calls = [int(line.split("$")[1][:4], 16) for line in (FPGA / "programs/coop128.inc").read_text().splitlines()
              if line[:4].strip() and "= $FF" in line]
     assert calls == [0xFF00, 0xFF03, 0xFF06, 0xFF09, 0xFF0C]
     base = 0x10000 - len(rom)

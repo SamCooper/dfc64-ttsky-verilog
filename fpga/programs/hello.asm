@@ -19,7 +19,7 @@ done:
         jmp done
 
 message:
-        .byte "Hello from dfc64", 13, 10, 0
+        .byte "Hello from COOP128", 13, 10, 0
 
 unused:
         rti             ; NMI and IRQ are not used

@@ -1,6 +1,6 @@
 `default_nettype none
 
-module dfc64_fpga_full_harness #(
+module coop128_fpga_full_harness #(
   parameter DIV_MAX = 25'd12       // CPU clock = 27 MHz / (2 * (DIV_MAX + 1)): 12 gives 1.04 MHz
 ) (
     input sys_clk,          // clk input
@@ -157,7 +157,7 @@ module dfc64_fpga_full_harness #(
         .flash_miso(flash_miso)
     );
 
-    tt_um_samcooper_dfc64 user_project (
+    tt_um_samcooper_s6502c user_project (
       .ui_in(ui_in),
       .uo_out(uo_out),
       .uio_in(uio_in),

@@ -1,5 +1,5 @@
 ; For test/run_disk.sh: uses every ROM call except CHECK, and returns with RTS.
-        .include "../../../programs/dfc64.inc"
+        .include "../../../programs/coop128.inc"
         .org $0400
         lda #<question
         ldx #>question

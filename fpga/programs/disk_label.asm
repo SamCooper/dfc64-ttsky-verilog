@@ -122,10 +122,10 @@ putc_wait:
         bmi putc_wait
         rts
 
-label:  .byte 1, 0, "DFC64 DISK 1    "
+label:  .byte 1, 0, "COOP128 DISK 1  "
 
-title:  .byte 13, 10, "DFC64 disk label test", 13, 10, 0
-good:   .byte "PASS: this is a DFC64 disk", 13, 10, 0
+title:  .byte 13, 10, "COOP128 disk label test", 13, 10, 0
+good:   .byte "PASS: this is a COOP128 disk", 13, 10, 0
 bad:    .byte "FAIL: the disk label is missing or wrong", 13, 10, 0
 stuck:  .byte "FAIL: the flash reader stayed busy", 13, 10, 0
 failed: .byte "FAIL: the read command failed", 13, 10, 0

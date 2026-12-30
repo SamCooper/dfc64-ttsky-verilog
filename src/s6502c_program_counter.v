@@ -1,4 +1,4 @@
-module dfc64_program_counter (
+module s6502c_program_counter (
     input             clk,
     input             rst_n,   // reset_n - low to reset
     input      [1:0]  pc_op,

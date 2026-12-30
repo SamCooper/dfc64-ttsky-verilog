@@ -4,7 +4,7 @@ Usage: python3 test/update_report.py [results.json] [report.md]
 
 - Done cells: [x] = passed, [!] = failed. Rows whose test was not in the results
   keep their current mark (so manual marks such as [~] survive until the test runs).
-- The DFC64 Cycles column is filled from src/opcode_cycles.json (written by
+- The S6502C Cycles column is filled from src/opcode_cycles.json (written by
   src/gen_control_unit.py); rows whose opcode is not in it keep their current cell.
 - Rows are matched to results through the .asm link in their Test Case column.
 - Rebuilt from the Done cells:
@@ -20,7 +20,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 REPORT = os.path.join(ROOT, "docs", "opcode-coverage.md")
 RESULTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "asm_results.json")
 CYCLES = os.path.join(ROOT, "src", "opcode_cycles.json")
-CYCLES_COLUMN = 7    # index of the DFC64 Cycles cell when a row is split on "|"
+CYCLES_COLUMN = 7    # index of the S6502C Cycles cell when a row is split on "|"
 
 ROW = re.compile(r"^\| \[(.)\] \| \$([0-9A-F]{2}) \| ([^|]+?) \|")
 LINK = re.compile(r"\[[A-Za-z0-9_]+\.asm\]\(\.\./test/asm_tests/([A-Za-z0-9_]+)\.asm\)")

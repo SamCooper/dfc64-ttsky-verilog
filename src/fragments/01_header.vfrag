@@ -1,6 +1,6 @@
-`include "dfc64_interrupt_controller.v"
-`include "dfc64_opcodes.v"
-module dfc64_control_unit (
+`include "s6502c_interrupt_controller.v"
+`include "s6502c_opcodes.v"
+module s6502c_control_unit (
     input clk,     // clock
     input rst_n,   // reset_n - low to reset
     input irq_mask,

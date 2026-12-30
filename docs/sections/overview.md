@@ -1,11 +1,11 @@
-![DFC64 logo](../logo.svg "DFC64")
+![S6502C logo](../logo.svg "S6502C")
 
-DFC64 is an 8-bit CPU that runs the NMOS 6502 instruction set, built as an ASIC for
+S6502C is an 8-bit CPU that runs the NMOS 6502 instruction set, built as an ASIC for
 [Tiny Tapeout](https://tinytapeout.com) on the SkyWater Sky130 process. It is hand-written
 Verilog, verified with a cocotb test suite that runs real 6502 programs.
 
 A 6502 needs a 16-bit address bus and an 8-bit data bus, 24 signals in all. A Tiny Tapeout tile
-has 8 inputs, 8 outputs and 8 bidirectional pins, so DFC64 time-multiplexes both buses onto the
+has 8 inputs, 8 outputs and 8 bidirectional pins, so S6502C time-multiplexes both buses onto the
 8 bidirectional pins and the address is held off-chip in an external address register. To save clocks,
 one dedicated signal steps that register to the next address (so code and operands are read without
 sending the address again) and another clears its high byte (so a zero-page address takes one transfer

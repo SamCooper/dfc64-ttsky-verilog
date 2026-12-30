@@ -1,5 +1,5 @@
 Feature: Time-multiplexed address/data bus
-  The DFC64 ASIC exposes a 16-bit address space over an 8-bit bidirectional
+  The S6502C ASIC exposes a 16-bit address space over an 8-bit bidirectional
   bus (uio[7:0]) by sequencing two loads of an external address register (LOAD_L_n, LOAD_H_n)
   followed by a data phase (MEM_WE or MEM_OE), per the memory architecture
   described in README.md.

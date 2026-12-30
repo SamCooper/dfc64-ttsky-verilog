@@ -20,7 +20,7 @@ built, and addresses can change until the CPU chip goes to fabrication.
 - **Reads never change anything, except SER_RX ($9822).** The keyboard queue moves on only when KEY_NEXT is written.
 - Multi-byte values are low byte first. Write low, then high: the pair takes effect when
   the high byte is written. This doesn't apply to the sprite table.
-- The DFC64 makes no extra reads or writes (checked in the microcode), unlike an original
+- The S6502C makes no extra reads or writes (checked in the microcode), unlike an original
   6502. Software meant to run on both should still avoid INC, DEC and shifts on registers
   where a write causes an action.
 - An interrupt routine that uses the maths, flash or drawing registers must not interrupt

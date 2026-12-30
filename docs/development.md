@@ -23,13 +23,13 @@ below). The project works test-first: the expected behaviour is written as a fea
 `test/features/` and as cocotb tests, and the tests fail until the hardware does what they describe.
 The tests are written with Claude Code acting as test engineer; the hardware is written by hand.
 
-`src/dfc64_cpu.v` holds the top-level module, `tt_um_samcooper_dfc64`. The name is fixed by
+`src/s6502c_cpu.v` holds the top-level module, `tt_um_samcooper_s6502c`. The name is fixed by
 `info.yaml`. Each Verilog file must also be listed under `source_files` in `info.yaml`, because the
 Tiny Tapeout flow builds only the files listed there. The test Makefile compiles every `src/*.v`.
 
 ## The control unit generator
 
-`src/dfc64_control_unit.v` holds the microcode ROM, the opcode dispatch table and the sequencer.
+`src/s6502c_control_unit.v` holds the microcode ROM, the opcode dispatch table and the sequencer.
 `src/gen_control_unit.py` generates it from:
 
 | Input | Contents |
@@ -37,7 +37,7 @@ Tiny Tapeout flow builds only the files listed there. The test Makefile compiles
 | `src/fragments/*.vfrag` | Fixed Verilog: header, parameters, sequencer and footer |
 | `src/fragments/fixed_stages.json` | The fetch and decode stages at fixed microcode addresses |
 | `src/opcode_stages.json` | The micro-instructions of every opcode, in ROM order |
-| `src/dfc64_opcodes.v` | Opcode constants |
+| `src/s6502c_opcodes.v` | Opcode constants |
 | Field table in the script | Every microword field, with its width and default value |
 
 Each stage in the JSON lists only the fields that differ from the defaults. Adding a field to the
@@ -45,10 +45,10 @@ script's table widens the microword, the ROM entries and the output assigns toge
 opcode to the JSON adds its ROM stages and its dispatch entry.
 
 The generator also writes `src/opcode_cycles.json`, the clock count of every opcode, which fills the
-DFC64 Cycles column of the [opcode coverage report](opcode-coverage.md).
+S6502C Cycles column of the [opcode coverage report](opcode-coverage.md).
 
 `make -C test` runs the generator before compiling whenever one of its inputs has changed. To run it
-by hand: `python3 src/gen_control_unit.py`. Never edit `dfc64_control_unit.v` directly: the next run
+by hand: `python3 src/gen_control_unit.py`. Never edit `s6502c_control_unit.v` directly: the next run
 overwrites it.
 
 ### A micro-instruction

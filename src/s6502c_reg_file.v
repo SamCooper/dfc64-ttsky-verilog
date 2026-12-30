@@ -1,5 +1,5 @@
-`include "dfc64_opcodes.v"
-module dfc64_reg_file (
+`include "s6502c_opcodes.v"
+module s6502c_reg_file (
     input  wire        clk,
     input  wire        rst_n,
 

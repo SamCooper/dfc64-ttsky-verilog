@@ -1,4 +1,4 @@
-# Testing DFC64
+# Testing S6502C
 
 The tests use [cocotb](https://www.cocotb.org) (Python) with Icarus Verilog. They drive and observe
 only the real Tiny Tapeout pins (`ui_in`, `uo_out`, `uio_in`, `uio_out`, `uio_oe`, `clk`, `rst_n`,
@@ -11,7 +11,7 @@ source env.sh                  # OSS CAD Suite, plus the project's Python packag
 make -C test                   # every suite
 ```
 
-`make` first regenerates `src/dfc64_control_unit.v` if its sources have changed (see
+`make` first regenerates `src/s6502c_control_unit.v` if its sources have changed (see
 [Development](development.md#the-control-unit-generator)), then compiles the RTL and runs every module
 in `COCOTB_TEST_MODULES` in `test/Makefile`. `make` exits with success even when tests fail, so
 check the summary at the end or `test/results.xml`.
@@ -100,7 +100,7 @@ After every assembly test the harness merges the result into `test/asm_results.j
 * **Done cells:** `[x]` for a pass, `[!]` for a fail. Rows whose test hasn't run keep their mark.
 * **Counts:** the Summary, Addressing Modes and per-instruction Progress lines are recounted.
   Percentages round down, so 100% means every entry is done.
-* **DFC64 Cycles:** filled from `src/opcode_cycles.json`.
+* **S6502C Cycles:** filled from `src/opcode_cycles.json`.
 * **Results block:** the latest totals and a table of failing tests.
 
 Rows are matched to tests through the `.asm` link in the Test Case column, so keep the links in place.
@@ -112,7 +112,7 @@ again. Interrupt results go to `test/irq_results.json` and don't appear in the r
 | `ASM_TEST_DIR` / `IRQ_TEST_DIR` | Directory of programs to run (default `asm_tests` / `irq_tests`) |
 | `ASM_RESULTS_FILE` / `IRQ_RESULTS_FILE` | Where to write results |
 | `ASM_UPDATE_REPORT=0` | Record results without touching the report |
-| `ASM_CLOCKS_PER_CYCLE` | Timeout budget, in DFC64 clocks per 6502 cycle |
+| `ASM_CLOCKS_PER_CYCLE` | Timeout budget, in S6502C clocks per 6502 cycle |
 | `IRQ_NMI_PULSE_CLOCKS` | Length of an `@nmi` pulse (default 2) |
 | `VASM` | Path to the assembler |
 
@@ -187,7 +187,7 @@ irq:    php             ; @irq_off
   next falling clock edge. `@irq +3` delays the change by 3 clocks.
 * The first read includes dummy reads: a 1-byte instruction or a taken branch may read the next address
   early. Don't put a marker straight after one unless the result is the same either way.
-* DFC64 and the 6502 take different numbers of clocks per instruction, so write tests whose result
+* S6502C and the 6502 take different numbers of clocks per instruction, so write tests whose result
   doesn't depend on which instruction boundary takes the interrupt. Raise it on a `jmp wait` loop (the
   pushed PC is then always `wait`) and leave the loop by patching the stacked return address in the
   handler.
@@ -203,7 +203,7 @@ python3 test/asm_tests/tools/sim6502.py --stamp --write-json test/irq_tests/*.as
 ## Gate-level simulation
 
 1. Harden the design (with the Tiny Tapeout GitHub action, or LibreLane locally).
-2. Copy the final netlist, `final/pnl/tt_um_samcooper_dfc64.pnl.v` in the run directory (for a local
+2. Copy the final netlist, `final/pnl/tt_um_samcooper_s6502c.pnl.v` in the run directory (for a local
    run, `runs/wokwi/`), to `test/gate_level_netlist.v`.
 3. With `PDK_ROOT` pointing at the Sky130 PDK, run `make -C test -B GATES=yes`.
 

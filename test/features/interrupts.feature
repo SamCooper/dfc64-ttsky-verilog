@@ -1,5 +1,5 @@
 Feature: IRQ and NMI
-  The DFC64 takes interrupts on two active-low inputs, ui_in[0] = IRQ_n (level-sensitive,
+  The S6502C takes interrupts on two active-low inputs, ui_in[0] = IRQ_n (level-sensitive,
   masked by I) and ui_in[1] = NMI_n (edge-triggered, not maskable), at instruction
   boundaries, as the NMOS 6502 does. Implemented by test_interrupts.py over test/irq_tests/;
   each scenario is one .asm file whose '; @irq' style markers drive the pins.

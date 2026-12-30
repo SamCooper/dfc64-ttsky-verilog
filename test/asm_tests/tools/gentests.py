@@ -1,4 +1,4 @@
-"""Generate the DFC64 instruction tests (.asm + .json) for every official opcode.
+"""Generate the S6502C instruction tests (.asm + .json) for every official opcode.
 
 Each test is built as a list of source lines. Lines can carry a tag:
   'result' - writes the test checks; annotated with "Expect ..." and pre-seeded

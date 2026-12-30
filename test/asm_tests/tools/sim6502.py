@@ -1,4 +1,4 @@
-"""Assembler + NMOS 6502 reference model for the DFC64 test files.
+"""Assembler + NMOS 6502 reference model for the S6502C test files.
 
 The opcode table (mnemonic, mode, cycles) is read from docs/opcode-coverage.md,
 which was verified against masswerk.at.

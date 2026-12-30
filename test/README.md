@@ -1,6 +1,6 @@
-# DFC64 tests
+# S6502C tests
 
-cocotb tests for the DFC64 CPU. From the repository root:
+cocotb tests for the S6502C CPU. From the repository root:
 
 ```sh
 source env.sh

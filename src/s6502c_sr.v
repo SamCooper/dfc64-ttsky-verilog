@@ -1,5 +1,5 @@
-`include "dfc64_opcodes.v"
-module dfc64_sr (
+`include "s6502c_opcodes.v"
+module s6502c_sr (
     input            clk,
     input            rst_n,   // reset_n - low to reset
 

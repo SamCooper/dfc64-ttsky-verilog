@@ -1,7 +1,7 @@
 ; Sends a line of text over the UART once, then returns to the menu. Runs from the flash disk.
 ; programs/hello.asm is the version that runs from ROM.
 
-        .include "../dfc64.inc"
+        .include "../coop128.inc"
 
         .org $4000
 reset:
@@ -11,4 +11,4 @@ reset:
         rts
 
 message:
-        .byte "Hello from dfc64", 13, 10, 0
+        .byte "Hello from COOP128", 13, 10, 0

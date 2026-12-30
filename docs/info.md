@@ -2,14 +2,14 @@
 
 ## How it works
 
-![DFC64 logo](logo.svg "DFC64")
+![S6502C logo](logo.svg "S6502C")
 
-DFC64 is an 8-bit CPU that runs the NMOS 6502 instruction set, built as an ASIC for
+S6502C is an 8-bit CPU that runs the NMOS 6502 instruction set, built as an ASIC for
 [Tiny Tapeout](https://tinytapeout.com) on the SkyWater Sky130 process. It is hand-written
 Verilog, verified with a cocotb test suite that runs real 6502 programs.
 
 A 6502 needs a 16-bit address bus and an 8-bit data bus, 24 signals in all. A Tiny Tapeout tile
-has 8 inputs, 8 outputs and 8 bidirectional pins, so DFC64 time-multiplexes both buses onto the
+has 8 inputs, 8 outputs and 8 bidirectional pins, so S6502C time-multiplexes both buses onto the
 8 bidirectional pins and the address is held off-chip in an external address register. To save clocks,
 one dedicated signal steps that register to the next address (so code and operands are read without
 sending the address again) and another clears its high byte (so a zero-page address takes one transfer
@@ -37,17 +37,17 @@ driven by a microcoded control unit:
 
 | Block | Source | Role |
 |:--|:--|:--|
-| Top level | `dfc64_cpu.v` | The `tt_um_samcooper_dfc64` module: wires the blocks together and maps them to the Tiny Tapeout pins (strobes are active-high inside, all but `ADDR_INC` are inverted to active-low at the pins). |
-| Control unit | `dfc64_control_unit.v` | Microcode ROM and sequencer. Each micro-instruction takes one clock and selects the registers, ALU operation, flag updates and bus strobe for that clock. |
-| Register file | `dfc64_reg_file.v` | A, X, Y and SP, plus the 24-bit instruction register (opcode and up to two operand bytes). |
-| ALU | `dfc64_alu.v` | Arithmetic, logic, shifts, rotates, increments and compares. Every value written to a register or to the bus passes through it. |
-| Status register | `dfc64_sr.v` | The N V – B D I Z C flags. |
-| Program counter | `dfc64_program_counter.v` | 16-bit PC with increment, branch and jump logic. |
-| Data path | `dfc64_data_path.v` | Drives `uio[7:0]` and its output enables, and turns writes to the external address register into `LOAD_L_n`/`LOAD_H_n`. |
-| Interrupts | `dfc64_interrupt_controller.v` | Synchronises `NMI_n` and detects its falling edge. `IRQ_n` is synchronised in the control unit. |
-| Opcode table | `dfc64_opcodes.v` | Opcode constants shared by the control unit. |
+| Top level | `s6502c_cpu.v` | The `tt_um_samcooper_s6502c` module: wires the blocks together and maps them to the Tiny Tapeout pins (strobes are active-high inside, all but `ADDR_INC` are inverted to active-low at the pins). |
+| Control unit | `s6502c_control_unit.v` | Microcode ROM and sequencer. Each micro-instruction takes one clock and selects the registers, ALU operation, flag updates and bus strobe for that clock. |
+| Register file | `s6502c_reg_file.v` | A, X, Y and SP, plus the 24-bit instruction register (opcode and up to two operand bytes). |
+| ALU | `s6502c_alu.v` | Arithmetic, logic, shifts, rotates, increments and compares. Every value written to a register or to the bus passes through it. |
+| Status register | `s6502c_sr.v` | The N V – B D I Z C flags. |
+| Program counter | `s6502c_program_counter.v` | 16-bit PC with increment, branch and jump logic. |
+| Data path | `s6502c_data_path.v` | Drives `uio[7:0]` and its output enables, and turns writes to the external address register into `LOAD_L_n`/`LOAD_H_n`. |
+| Interrupts | `s6502c_interrupt_controller.v` | Synchronises `NMI_n` and detects its falling edge. `IRQ_n` is synchronised in the control unit. |
+| Opcode table | `s6502c_opcodes.v` | Opcode constants shared by the control unit. |
 
-`dfc64_control_unit.v` is generated, not written by hand. `src/gen_control_unit.py` builds it from
+`s6502c_control_unit.v` is generated, not written by hand. `src/gen_control_unit.py` builds it from
 fixed Verilog fragments (`src/fragments/`) and a JSON list of the micro-instructions of every opcode
 (`src/opcode_stages.json`). It also writes `src/opcode_cycles.json`, the clock count of every opcode.
 
@@ -156,7 +156,7 @@ tests run against the RTL and the gate-level netlist.
 
 ## External hardware
 
-DFC64 needs three things around it, all running from the same clock as the chip:
+S6502C needs three things around it, all running from the same clock as the chip:
 
 * **An address register.** 16 bits, loaded from `uio[7:0]` a byte at a time, that can also increment and
   clear its high byte. It must act on the strobes at the rising edge of `clk` as listed under *The

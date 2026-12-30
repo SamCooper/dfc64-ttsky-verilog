@@ -1,4 +1,4 @@
-DFC64 needs three things around it, all running from the same clock as the chip:
+S6502C needs three things around it, all running from the same clock as the chip:
 
 * **An address register.** 16 bits, loaded from `uio[7:0]` a byte at a time, that can also increment and
   clear its high byte. It must act on the strobes at the rising edge of `clk` as listed under *The

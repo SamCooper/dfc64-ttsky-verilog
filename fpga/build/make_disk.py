@@ -26,7 +26,7 @@ DISK_SIZE = 4 * 1024 * 1024
 ENTRY_SIZE, ENTRIES = 32, 128
 IN_USE, DELETED, NEVER_USED = 0x01, 0x00, 0xFF
 LABEL, PROGRAM, DATA = 0x00, 0x01, 0x02
-LABEL_NAME = "DFC64 DISK 1"
+LABEL_NAME = "COOP128 DISK 1"
 FIRST_ADDRESS, LAST_ADDRESS = 0x0400, 0x7FFF
 
 
@@ -106,7 +106,7 @@ def read_list(path):
 def list_disk(image):
     """Print what is on a disk. Returns whether every file is good."""
     if image[:ENTRY_SIZE] != entry(LABEL, LABEL_NAME):
-        raise DiskError("not a DFC64 disk: the disk label is missing")
+        raise DiskError("not a COOP128 disk: the disk label is missing")
     good, count = True, 0
     for start in range(ENTRY_SIZE, BLOCK, ENTRY_SIZE):
         item = image[start:start + ENTRY_SIZE]

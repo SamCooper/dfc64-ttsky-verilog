@@ -9,7 +9,7 @@ module tb;
   reg sys_clk = 0, sys_rst_n = 0;
   always #18.518 sys_clk = ~sys_clk;        // 27 MHz
 
-  dfc64_fpga_full_harness #(.DIV_MAX(3)) dut (
+  coop128_fpga_full_harness #(.DIV_MAX(3)) dut (
     .sys_clk   (sys_clk),
     .sys_rst_n (sys_rst_n),
     .uart_rx   (1'b1)                       // idle

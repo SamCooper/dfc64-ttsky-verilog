@@ -1,6 +1,6 @@
 # Tiny Tapeout project information
 project:
-  title:        "DFC64: DIY Fabricated Computer 64"      # Project title
+  title:        "S6502C: 8-bit 6502-compatible CPU"      # Project title
   author:       "Sam Cooper"      # Your name
   discord:      ""      # Your discord username, for communication and automatically assigning you a Tapeout role (optional)
   description:  "6502-compatible 8-bit CPU with a time-multiplexed 16-bit address / 8-bit data bus"      # One line description of what your project does
@@ -11,21 +11,21 @@ project:
   tiles: "1x2"          # Valid values: 1x1, 1x2, 2x2, 3x2, 4x2, 6x2 or 8x2
 
   # Your top module name must start with "tt_um_". Make it unique by including your github username:
-  top_module:  "tt_um_samcooper_dfc64"
+  top_module:  "tt_um_samcooper_s6502c"
 
   # List your project's source files here.
   # Source files must be in ./src and you must list each source file separately, one per line.
   # Don't forget to also update `PROJECT_SOURCES` in test/Makefile.
   source_files:
-    - "dfc64_alu.v"
-    - "dfc64_control_unit.v"
-    - "dfc64_cpu.v"
-    - "dfc64_data_path.v"
-    - "dfc64_interrupt_controller.v"
-    - "dfc64_opcodes.v"
-    - "dfc64_program_counter.v"
-    - "dfc64_reg_file.v"
-    - "dfc64_sr.v"
+    - "s6502c_alu.v"
+    - "s6502c_control_unit.v"
+    - "s6502c_cpu.v"
+    - "s6502c_data_path.v"
+    - "s6502c_interrupt_controller.v"
+    - "s6502c_opcodes.v"
+    - "s6502c_program_counter.v"
+    - "s6502c_reg_file.v"
+    - "s6502c_sr.v"
 
 # The pinout of your project. Leave unused pins blank. DO NOT delete or add any pins.
 # This section is for the datasheet/website. Use descriptive names (e.g., RX, TX, MOSI, SCL, SEG_A, etc.).

@@ -6,7 +6,7 @@
 `default_nettype none
 
 /* verilator lint_off DECLFILENAME */
-module tt_um_samcooper_dfc64 (
+module tt_um_samcooper_s6502c (
     input  wire [7:0] ui_in,    // Dedicated inputs
     output wire [7:0] uo_out,   // Dedicated outputs
     input  wire [7:0] uio_in,   // IOs: Input path
@@ -67,7 +67,7 @@ module tt_um_samcooper_dfc64 (
     // List all unused inputs to prevent warnings
     wire _unused = &{ena, ui_in[7:2], 1'b0};
 
-    dfc64_program_counter program_counter (
+    s6502c_program_counter program_counter (
       .clk(clk),
       .rst_n(rst_n),
       .pc_op(pc_op),
@@ -82,7 +82,7 @@ module tt_um_samcooper_dfc64 (
       .pc_output(pc)
     );
 
-    dfc64_sr status_register (
+    s6502c_sr status_register (
       .clk(clk),
       .rst_n(rst_n),
 
@@ -104,7 +104,7 @@ module tt_um_samcooper_dfc64 (
       .status_out(sr)
     );
 
-    dfc64_data_path data_path (
+    s6502c_data_path data_path (
       .clk(clk),
       .rst_n(rst_n),
 
@@ -135,7 +135,7 @@ module tt_um_samcooper_dfc64 (
       .read_data2(mux_data2)
     );
 
-    dfc64_alu alu (
+    s6502c_alu alu (
       .clk(clk),
       .rst_n(rst_n),
 
@@ -154,7 +154,7 @@ module tt_um_samcooper_dfc64 (
       .result_data(alu_result)
     );
 
-    dfc64_control_unit control_unit (
+    s6502c_control_unit control_unit (
       .clk(clk),
       .rst_n(rst_n),
       .irq_mask(sr[2]),

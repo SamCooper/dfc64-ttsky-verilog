@@ -3,12 +3,12 @@
 #include <cstdint>
 #include <cstdio>
 #include <string>
-#include "Vdfc64_fpga_full_harness.h"
+#include "Vcoop128_fpga_full_harness.h"
 #include "verilated.h"
 
 int main(int argc, char **argv) {
     Verilated::commandArgs(argc, argv);
-    Vdfc64_fpga_full_harness top;
+    Vcoop128_fpga_full_harness top;
     const int BIT = 27000000 / 115200;          // sys_clk cycles per UART bit
     const uint64_t LIMIT = 27000000ull * 600;   // give up after 10 minutes of board time
     top.uart_rx = 1;

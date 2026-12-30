@@ -1,7 +1,9 @@
-# Support board
+# COOP128 support board
 
-The support board is the planned PCB that carries the DFC64 chip and turns it into a working computer,
-with a keyboard, a screen and a built-in flash disk. It is at the hardware design stage: this page records
+![COOP128 logo](coop128-logo.svg "COOP128")
+
+The COOP128 is a computer built around the S6502C chip, with a keyboard, a screen and a built-in flash disk. The
+support board is its planned main PCB, which carries the chip. It is at the hardware design stage: this page records
 the design intent, and nothing on it has been built. Timings are estimates, and the memory map can change
 until the chip goes to fabrication.
 
@@ -197,7 +199,7 @@ The FPGA provides all three:
   so it needs its own.
 * **Reset:** a resistor of about 10 kΩ to ground holds the CPU in reset while the FPGA configures. One of the
   Tang Nano's buttons is the reset button. Check that nothing on the Tang Nano pulls the reset pin high.
-* **Design selection:** the FPGA steps the Tiny Tapeout chip to the DFC64 design at power-up, through a one-way
+* **Design selection:** the FPGA steps the Tiny Tapeout chip to the S6502C design at power-up, through a one-way
   1.8 V to 3.3 V level shifter such as a TXU0304.
 
 The selection sequence is:

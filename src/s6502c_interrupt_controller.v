@@ -1,6 +1,6 @@
  `ifndef INT_CTRL
    `define INT_CTRL 1
-module dfc64_interrupt_controller (
+module s6502c_interrupt_controller (
     input  clk,
     input  rst_n,
     

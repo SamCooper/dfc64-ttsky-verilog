@@ -1,4 +1,4 @@
-module dfc64_alu (
+module s6502c_alu (
     input  wire        clk,
     input  wire        rst_n,
 

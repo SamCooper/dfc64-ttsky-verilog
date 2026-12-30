@@ -627,8 +627,8 @@ puts_done:
 
 ; ---- Text ----
 
-label:       .byte 1, 0, "DFC64 DISK 1    "
-title:       .byte 13, 10, "DFC64 menu", 13, 10, 0
+label:       .byte 1, 0, "COOP128 DISK 1  "
+title:       .byte 13, 10, "COOP128 menu", 13, 10, 0
 prompt:      .byte "Run which program? ", 0
 loading:     .byte "Loading ", 0
 no_programs: .byte "There are no programs on the disk", 13, 10, 0

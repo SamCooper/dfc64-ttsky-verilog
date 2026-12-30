@@ -29,7 +29,7 @@ class Board(S.CPU):
         super().__init__(rom)
         self.sent = bytearray()
         self.bad_access = []
-        self.clocks = 0                  # CPU clocks since reset, as DFC64 counts them
+        self.clocks = 0                  # CPU clocks since reset, as S6502C counts them
         self.perf_count, self.perf_from = 0, None        # held count, and when it was started
         self.inject = {}                 # code address -> (faults, target opcodes)
         for p in programs:

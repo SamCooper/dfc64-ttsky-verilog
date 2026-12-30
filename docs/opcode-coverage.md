@@ -6,7 +6,7 @@ Scope: the official NMOS 6502 instruction set, 56 instructions and 151 opcodes. 
 
 ## How to Use
 
-This report tracks which 6502 opcodes pass on DFC64. The marks, counts and percentages are updated automatically after each cocotb run by `test/update_report.py` (see [Testing](testing.md#results-and-this-report)).
+This report tracks which 6502 opcodes pass on S6502C. The marks, counts and percentages are updated automatically after each cocotb run by `test/update_report.py` (see [Testing](testing.md#results-and-this-report)).
 
 - **[Summary](#summary):** one row per instruction category.
   - *Opcodes*: the number of opcode/addressing-mode entries.
@@ -26,7 +26,7 @@ This report tracks which 6502 opcodes pass on DFC64. The marks, counts and perce
 | Mode / Syntax | Addressing mode and assembler syntax |
 | Bytes | Instruction length |
 | 6502 Cycles | NMOS 6502 cycle count (see the cycle notes below) |
-| DFC64 Cycles | DFC64 clock cycles (fetch + microcode stages), from `src/opcode_cycles.json` |
+| S6502C Cycles | S6502C clock cycles (fetch + microcode stages), from `src/opcode_cycles.json` |
 | Test Case | Links to the test's `.asm` source and `.json` expected RAM. Results are matched to rows through this link, so keep it in place |
 
 | Mark | Meaning |
@@ -36,7 +36,7 @@ This report tracks which 6502 opcodes pass on DFC64. The marks, counts and perce
 | `[x]` | Tested and passing |
 | `[!]` | Tested and failing |
 
-**Cycle notes:** `*` add 1 cycle if a page boundary is crossed. `**` add 1 cycle if the branch is taken, add 1 more if it lands on a different page. `***` The NMOS page-wrap bug is fixed in DFC64: `JMP ($11FF)` reads `$11FF` and `$1200` (an NMOS 6502 reads `$11FF` and `$1100`).
+**Cycle notes:** `*` add 1 cycle if a page boundary is crossed. `**` add 1 cycle if the branch is taken, add 1 more if it lands on a different page. `***` The NMOS page-wrap bug is fixed in S6502C: `JMP ($11FF)` reads `$11FF` and `$1200` (an NMOS 6502 reads `$11FF` and `$1100`).
 
 **Decimal (BCD) mode is not supported.** ADC and SBC ignore the D flag and always work in binary. SED, CLD, PHP, PLP, BRK and RTI still set, clear, save and restore D, but it has no effect on arithmetic. There are no decimal-mode tests.
 
@@ -94,7 +94,7 @@ Flags affected: `N Z`
 
 **Progress:** 8 of 8 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $A9 | immediate | `LDA #oper` | 2 | 2 | 6 | [lda_imm.asm](../test/asm_tests/lda_imm.asm) / [lda_imm.json](../test/asm_tests/lda_imm.json) |
 | [x] | $A5 | zeropage | `LDA oper` | 2 | 3 | 7 | [lda_zp.asm](../test/asm_tests/lda_zp.asm) / [lda_zp.json](../test/asm_tests/lda_zp.json) |
@@ -111,7 +111,7 @@ Flags affected: `N Z`
 
 **Progress:** 5 of 5 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $A2 | immediate | `LDX #oper` | 2 | 2 | 6 | [ldx_imm.asm](../test/asm_tests/ldx_imm.asm) / [ldx_imm.json](../test/asm_tests/ldx_imm.json) |
 | [x] | $A6 | zeropage | `LDX oper` | 2 | 3 | 7 | [ldx_zp.asm](../test/asm_tests/ldx_zp.asm) / [ldx_zp.json](../test/asm_tests/ldx_zp.json) |
@@ -125,7 +125,7 @@ Flags affected: `N Z`
 
 **Progress:** 5 of 5 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $A0 | immediate | `LDY #oper` | 2 | 2 | 6 | [ldy_imm.asm](../test/asm_tests/ldy_imm.asm) / [ldy_imm.json](../test/asm_tests/ldy_imm.json) |
 | [x] | $A4 | zeropage | `LDY oper` | 2 | 3 | 7 | [ldy_zp.asm](../test/asm_tests/ldy_zp.asm) / [ldy_zp.json](../test/asm_tests/ldy_zp.json) |
@@ -141,7 +141,7 @@ Flags affected: `-`
 
 > Indexed stores always take the extra cycle (no page-cross variance).
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $85 | zeropage | `STA oper` | 2 | 3 | 7 | [sta_zp.asm](../test/asm_tests/sta_zp.asm) / [sta_zp.json](../test/asm_tests/sta_zp.json) |
 | [x] | $95 | zeropage,X | `STA oper,X` | 2 | 4 | 7 | [sta_zp_x.asm](../test/asm_tests/sta_zp_x.asm) / [sta_zp_x.json](../test/asm_tests/sta_zp_x.json) |
@@ -157,7 +157,7 @@ Flags affected: `-`
 
 **Progress:** 3 of 3 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $86 | zeropage | `STX oper` | 2 | 3 | 7 | [stx_zp.asm](../test/asm_tests/stx_zp.asm) / [stx_zp.json](../test/asm_tests/stx_zp.json) |
 | [x] | $96 | zeropage,Y | `STX oper,Y` | 2 | 4 | 7 | [stx_zp_y.asm](../test/asm_tests/stx_zp_y.asm) / [stx_zp_y.json](../test/asm_tests/stx_zp_y.json) |
@@ -169,7 +169,7 @@ Flags affected: `-`
 
 **Progress:** 3 of 3 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $84 | zeropage | `STY oper` | 2 | 3 | 7 | [sty_zp.asm](../test/asm_tests/sty_zp.asm) / [sty_zp.json](../test/asm_tests/sty_zp.json) |
 | [x] | $94 | zeropage,X | `STY oper,X` | 2 | 4 | 7 | [sty_zp_x.asm](../test/asm_tests/sty_zp_x.asm) / [sty_zp_x.json](../test/asm_tests/sty_zp_x.json) |
@@ -181,7 +181,7 @@ Flags affected: `N Z`
 
 **Progress:** 1 of 1 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $AA | implied | `TAX` | 1 | 2 | 4 | [tax.asm](../test/asm_tests/tax.asm) / [tax.json](../test/asm_tests/tax.json) |
 
@@ -191,7 +191,7 @@ Flags affected: `N Z`
 
 **Progress:** 1 of 1 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $A8 | implied | `TAY` | 1 | 2 | 4 | [tay.asm](../test/asm_tests/tay.asm) / [tay.json](../test/asm_tests/tay.json) |
 
@@ -201,7 +201,7 @@ Flags affected: `N Z`
 
 **Progress:** 1 of 1 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $BA | implied | `TSX` | 1 | 2 | 4 | [tsx.asm](../test/asm_tests/tsx.asm) / [tsx.json](../test/asm_tests/tsx.json) |
 
@@ -211,7 +211,7 @@ Flags affected: `N Z`
 
 **Progress:** 1 of 1 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $8A | implied | `TXA` | 1 | 2 | 4 | [txa.asm](../test/asm_tests/txa.asm) / [txa.json](../test/asm_tests/txa.json) |
 
@@ -223,7 +223,7 @@ Flags affected: `-`
 
 > Does not affect flags.
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $9A | implied | `TXS` | 1 | 2 | 4 | [txs.asm](../test/asm_tests/txs.asm) / [txs.json](../test/asm_tests/txs.json) |
 
@@ -233,7 +233,7 @@ Flags affected: `N Z`
 
 **Progress:** 1 of 1 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $98 | implied | `TYA` | 1 | 2 | 4 | [tya.asm](../test/asm_tests/tya.asm) / [tya.json](../test/asm_tests/tya.json) |
 
@@ -245,7 +245,7 @@ Flags affected: `-`
 
 **Progress:** 1 of 1 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $48 | implied | `PHA` | 1 | 3 | 6 | [pha.asm](../test/asm_tests/pha.asm) / [pha.json](../test/asm_tests/pha.json) |
 
@@ -257,7 +257,7 @@ Flags affected: `-`
 
 > Pushed status has B (bit 4) and bit 5 set.
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $08 | implied | `PHP` | 1 | 3 | 6 | [php.asm](../test/asm_tests/php.asm) / [php.json](../test/asm_tests/php.json) |
 
@@ -267,7 +267,7 @@ Flags affected: `N Z`
 
 **Progress:** 1 of 1 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $68 | implied | `PLA` | 1 | 4 | 7 | [pla.asm](../test/asm_tests/pla.asm) / [pla.json](../test/asm_tests/pla.json) |
 
@@ -279,7 +279,7 @@ Flags affected: `from stack`
 
 > B and bit 5 are ignored when pulled.
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $28 | implied | `PLP` | 1 | 4 | 7 | [plp.asm](../test/asm_tests/plp.asm) / [plp.json](../test/asm_tests/plp.json) |
 
@@ -291,7 +291,7 @@ Flags affected: `N Z`
 
 **Progress:** 4 of 4 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $C6 | zeropage | `DEC oper` | 2 | 5 | 8 | [dec_zp.asm](../test/asm_tests/dec_zp.asm) / [dec_zp.json](../test/asm_tests/dec_zp.json) |
 | [x] | $D6 | zeropage,X | `DEC oper,X` | 2 | 6 | 8 | [dec_zp_x.asm](../test/asm_tests/dec_zp_x.asm) / [dec_zp_x.json](../test/asm_tests/dec_zp_x.json) |
@@ -304,7 +304,7 @@ Flags affected: `N Z`
 
 **Progress:** 1 of 1 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $CA | implied | `DEX` | 1 | 2 | 4 | [dex.asm](../test/asm_tests/dex.asm) / [dex.json](../test/asm_tests/dex.json) |
 
@@ -314,7 +314,7 @@ Flags affected: `N Z`
 
 **Progress:** 1 of 1 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $88 | implied | `DEY` | 1 | 2 | 4 | [dey.asm](../test/asm_tests/dey.asm) / [dey.json](../test/asm_tests/dey.json) |
 
@@ -324,7 +324,7 @@ Flags affected: `N Z`
 
 **Progress:** 4 of 4 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $E6 | zeropage | `INC oper` | 2 | 5 | 8 | [inc_zp.asm](../test/asm_tests/inc_zp.asm) / [inc_zp.json](../test/asm_tests/inc_zp.json) |
 | [x] | $F6 | zeropage,X | `INC oper,X` | 2 | 6 | 8 | [inc_zp_x.asm](../test/asm_tests/inc_zp_x.asm) / [inc_zp_x.json](../test/asm_tests/inc_zp_x.json) |
@@ -337,7 +337,7 @@ Flags affected: `N Z`
 
 **Progress:** 1 of 1 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $E8 | implied | `INX` | 1 | 2 | 4 | [inx.asm](../test/asm_tests/inx.asm) / [inx.json](../test/asm_tests/inx.json) |
 
@@ -347,7 +347,7 @@ Flags affected: `N Z`
 
 **Progress:** 1 of 1 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $C8 | implied | `INY` | 1 | 2 | 4 | [iny.asm](../test/asm_tests/iny.asm) / [iny.json](../test/asm_tests/iny.json) |
 
@@ -361,7 +361,7 @@ Flags affected: `N Z C V`
 
 > Binary mode only. Decimal (BCD) mode is not supported, so it is not tested.
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $69 | immediate | `ADC #oper` | 2 | 2 | 6 | [adc_imm.asm](../test/asm_tests/adc_imm.asm) / [adc_imm.json](../test/asm_tests/adc_imm.json) |
 | [x] | $65 | zeropage | `ADC oper` | 2 | 3 | 7 | [adc_zp.asm](../test/asm_tests/adc_zp.asm) / [adc_zp.json](../test/asm_tests/adc_zp.json) |
@@ -380,7 +380,7 @@ Flags affected: `N Z C V`
 
 > Binary mode only. Decimal (BCD) mode is not supported, so it is not tested.
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $E9 | immediate | `SBC #oper` | 2 | 2 | 6 | [sbc_imm.asm](../test/asm_tests/sbc_imm.asm) / [sbc_imm.json](../test/asm_tests/sbc_imm.json) |
 | [x] | $E5 | zeropage | `SBC oper` | 2 | 3 | 7 | [sbc_zp.asm](../test/asm_tests/sbc_zp.asm) / [sbc_zp.json](../test/asm_tests/sbc_zp.json) |
@@ -399,7 +399,7 @@ Flags affected: `N Z`
 
 **Progress:** 8 of 8 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $29 | immediate | `AND #oper` | 2 | 2 | 6 | [and_imm.asm](../test/asm_tests/and_imm.asm) / [and_imm.json](../test/asm_tests/and_imm.json) |
 | [x] | $25 | zeropage | `AND oper` | 2 | 3 | 7 | [and_zp.asm](../test/asm_tests/and_zp.asm) / [and_zp.json](../test/asm_tests/and_zp.json) |
@@ -416,7 +416,7 @@ Flags affected: `N Z`
 
 **Progress:** 8 of 8 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $49 | immediate | `EOR #oper` | 2 | 2 | 6 | [eor_imm.asm](../test/asm_tests/eor_imm.asm) / [eor_imm.json](../test/asm_tests/eor_imm.json) |
 | [x] | $45 | zeropage | `EOR oper` | 2 | 3 | 7 | [eor_zp.asm](../test/asm_tests/eor_zp.asm) / [eor_zp.json](../test/asm_tests/eor_zp.json) |
@@ -433,7 +433,7 @@ Flags affected: `N Z`
 
 **Progress:** 8 of 8 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $09 | immediate | `ORA #oper` | 2 | 2 | 6 | [ora_imm.asm](../test/asm_tests/ora_imm.asm) / [ora_imm.json](../test/asm_tests/ora_imm.json) |
 | [x] | $05 | zeropage | `ORA oper` | 2 | 3 | 7 | [ora_zp.asm](../test/asm_tests/ora_zp.asm) / [ora_zp.json](../test/asm_tests/ora_zp.json) |
@@ -452,7 +452,7 @@ Flags affected: `N Z C`
 
 **Progress:** 5 of 5 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $0A | accumulator | `ASL A` | 1 | 2 | 4 | [asl_acc.asm](../test/asm_tests/asl_acc.asm) / [asl_acc.json](../test/asm_tests/asl_acc.json) |
 | [x] | $06 | zeropage | `ASL oper` | 2 | 5 | 8 | [asl_zp.asm](../test/asm_tests/asl_zp.asm) / [asl_zp.json](../test/asm_tests/asl_zp.json) |
@@ -466,7 +466,7 @@ Flags affected: `N(=0) Z C`
 
 **Progress:** 5 of 5 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $4A | accumulator | `LSR A` | 1 | 2 | 4 | [lsr_acc.asm](../test/asm_tests/lsr_acc.asm) / [lsr_acc.json](../test/asm_tests/lsr_acc.json) |
 | [x] | $46 | zeropage | `LSR oper` | 2 | 5 | 8 | [lsr_zp.asm](../test/asm_tests/lsr_zp.asm) / [lsr_zp.json](../test/asm_tests/lsr_zp.json) |
@@ -480,7 +480,7 @@ Flags affected: `N Z C`
 
 **Progress:** 5 of 5 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $2A | accumulator | `ROL A` | 1 | 2 | 4 | [rol_acc.asm](../test/asm_tests/rol_acc.asm) / [rol_acc.json](../test/asm_tests/rol_acc.json) |
 | [x] | $26 | zeropage | `ROL oper` | 2 | 5 | 8 | [rol_zp.asm](../test/asm_tests/rol_zp.asm) / [rol_zp.json](../test/asm_tests/rol_zp.json) |
@@ -494,7 +494,7 @@ Flags affected: `N Z C`
 
 **Progress:** 5 of 5 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $6A | accumulator | `ROR A` | 1 | 2 | 4 | [ror_acc.asm](../test/asm_tests/ror_acc.asm) / [ror_acc.json](../test/asm_tests/ror_acc.json) |
 | [x] | $66 | zeropage | `ROR oper` | 2 | 5 | 8 | [ror_zp.asm](../test/asm_tests/ror_zp.asm) / [ror_zp.json](../test/asm_tests/ror_zp.json) |
@@ -510,7 +510,7 @@ Flags affected: `C=0`
 
 **Progress:** 1 of 1 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $18 | implied | `CLC` | 1 | 2 | 4 | [clc.asm](../test/asm_tests/clc.asm) / [clc.json](../test/asm_tests/clc.json) |
 
@@ -520,7 +520,7 @@ Flags affected: `D=0`
 
 **Progress:** 1 of 1 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $D8 | implied | `CLD` | 1 | 2 | 4 | [cld.asm](../test/asm_tests/cld.asm) / [cld.json](../test/asm_tests/cld.json) |
 
@@ -530,7 +530,7 @@ Flags affected: `I=0`
 
 **Progress:** 1 of 1 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $58 | implied | `CLI` | 1 | 2 | 4 | [cli.asm](../test/asm_tests/cli.asm) / [cli.json](../test/asm_tests/cli.json) |
 
@@ -540,7 +540,7 @@ Flags affected: `V=0`
 
 **Progress:** 1 of 1 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $B8 | implied | `CLV` | 1 | 2 | 4 | [clv.asm](../test/asm_tests/clv.asm) / [clv.json](../test/asm_tests/clv.json) |
 
@@ -550,7 +550,7 @@ Flags affected: `C=1`
 
 **Progress:** 1 of 1 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $38 | implied | `SEC` | 1 | 2 | 4 | [sec.asm](../test/asm_tests/sec.asm) / [sec.json](../test/asm_tests/sec.json) |
 
@@ -560,7 +560,7 @@ Flags affected: `D=1`
 
 **Progress:** 1 of 1 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $F8 | implied | `SED` | 1 | 2 | 4 | [sed.asm](../test/asm_tests/sed.asm) / [sed.json](../test/asm_tests/sed.json) |
 
@@ -570,7 +570,7 @@ Flags affected: `I=1`
 
 **Progress:** 1 of 1 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $78 | implied | `SEI` | 1 | 2 | 4 | [sei.asm](../test/asm_tests/sei.asm) / [sei.json](../test/asm_tests/sei.json) |
 
@@ -582,7 +582,7 @@ Flags affected: `N Z C`
 
 **Progress:** 8 of 8 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $C9 | immediate | `CMP #oper` | 2 | 2 | 6 | [cmp_imm.asm](../test/asm_tests/cmp_imm.asm) / [cmp_imm.json](../test/asm_tests/cmp_imm.json) |
 | [x] | $C5 | zeropage | `CMP oper` | 2 | 3 | 7 | [cmp_zp.asm](../test/asm_tests/cmp_zp.asm) / [cmp_zp.json](../test/asm_tests/cmp_zp.json) |
@@ -599,7 +599,7 @@ Flags affected: `N Z C`
 
 **Progress:** 3 of 3 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $E0 | immediate | `CPX #oper` | 2 | 2 | 6 | [cpx_imm.asm](../test/asm_tests/cpx_imm.asm) / [cpx_imm.json](../test/asm_tests/cpx_imm.json) |
 | [x] | $E4 | zeropage | `CPX oper` | 2 | 3 | 7 | [cpx_zp.asm](../test/asm_tests/cpx_zp.asm) / [cpx_zp.json](../test/asm_tests/cpx_zp.json) |
@@ -611,7 +611,7 @@ Flags affected: `N Z C`
 
 **Progress:** 3 of 3 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $C0 | immediate | `CPY #oper` | 2 | 2 | 6 | [cpy_imm.asm](../test/asm_tests/cpy_imm.asm) / [cpy_imm.json](../test/asm_tests/cpy_imm.json) |
 | [x] | $C4 | zeropage | `CPY oper` | 2 | 3 | 7 | [cpy_zp.asm](../test/asm_tests/cpy_zp.asm) / [cpy_zp.json](../test/asm_tests/cpy_zp.json) |
@@ -625,7 +625,7 @@ Flags affected: `-`
 
 **Progress:** 1 of 1 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $90 | relative | `BCC oper` | 2 | 2** | 6 | [bcc.asm](../test/asm_tests/bcc.asm) / [bcc.json](../test/asm_tests/bcc.json) |
 
@@ -635,7 +635,7 @@ Flags affected: `-`
 
 **Progress:** 1 of 1 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $B0 | relative | `BCS oper` | 2 | 2** | 6 | [bcs.asm](../test/asm_tests/bcs.asm) / [bcs.json](../test/asm_tests/bcs.json) |
 
@@ -645,7 +645,7 @@ Flags affected: `-`
 
 **Progress:** 1 of 1 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $F0 | relative | `BEQ oper` | 2 | 2** | 6 | [beq.asm](../test/asm_tests/beq.asm) / [beq.json](../test/asm_tests/beq.json) |
 
@@ -655,7 +655,7 @@ Flags affected: `-`
 
 **Progress:** 1 of 1 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $30 | relative | `BMI oper` | 2 | 2** | 6 | [bmi.asm](../test/asm_tests/bmi.asm) / [bmi.json](../test/asm_tests/bmi.json) |
 
@@ -665,7 +665,7 @@ Flags affected: `-`
 
 **Progress:** 1 of 1 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $D0 | relative | `BNE oper` | 2 | 2** | 6 | [bne.asm](../test/asm_tests/bne.asm) / [bne.json](../test/asm_tests/bne.json) |
 
@@ -675,7 +675,7 @@ Flags affected: `-`
 
 **Progress:** 1 of 1 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $10 | relative | `BPL oper` | 2 | 2** | 6 | [bpl.asm](../test/asm_tests/bpl.asm) / [bpl.json](../test/asm_tests/bpl.json) |
 
@@ -685,7 +685,7 @@ Flags affected: `-`
 
 **Progress:** 1 of 1 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $50 | relative | `BVC oper` | 2 | 2** | 6 | [bvc.asm](../test/asm_tests/bvc.asm) / [bvc.json](../test/asm_tests/bvc.json) |
 
@@ -695,7 +695,7 @@ Flags affected: `-`
 
 **Progress:** 1 of 1 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $70 | relative | `BVS oper` | 2 | 2** | 6 | [bvs.asm](../test/asm_tests/bvs.asm) / [bvs.json](../test/asm_tests/bvs.json) |
 
@@ -709,7 +709,7 @@ Flags affected: `-`
 
 > Indirect: `JMP ($xxFF)` fetches the high byte from the next page. The NMOS page-wrap bug (high byte from `$xx00`) is fixed.
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $4C | absolute | `JMP oper` | 3 | 3 | 8 | [jmp_abs.asm](../test/asm_tests/jmp_abs.asm) / [jmp_abs.json](../test/asm_tests/jmp_abs.json) |
 | [x] | $6C | indirect | `JMP (oper)` | 3 | 5*** | 13 | [jmp_ind.asm](../test/asm_tests/jmp_ind.asm) / [jmp_ind.json](../test/asm_tests/jmp_ind.json) |
@@ -722,7 +722,7 @@ Flags affected: `-`
 
 > Pushes PC+2 (address of last byte of JSR).
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $20 | absolute | `JSR oper` | 3 | 6 | 12 | [jsr.asm](../test/asm_tests/jsr.asm) / [jsr.json](../test/asm_tests/jsr.json) |
 
@@ -734,7 +734,7 @@ Flags affected: `-`
 
 > Pulls PC, then adds 1.
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $60 | implied | `RTS` | 1 | 6 | 12 | [rts.asm](../test/asm_tests/rts.asm) / [rts.json](../test/asm_tests/rts.json) |
 
@@ -748,7 +748,7 @@ Flags affected: `I=1`
 
 > Pushes PC+2 and status with B set; jumps via the IRQ vector at $FFFE/$FFFF.
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $00 | implied | `BRK` | 1 | 7 | 19 | [brk.asm](../test/asm_tests/brk.asm) / [brk.json](../test/asm_tests/brk.json) |
 
@@ -760,7 +760,7 @@ Flags affected: `from stack`
 
 > Pulls status then PC (no +1).
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $40 | implied | `RTI` | 1 | 6 | 14 | [rti.asm](../test/asm_tests/rti.asm) / [rti.json](../test/asm_tests/rti.json) |
 
@@ -772,7 +772,7 @@ Flags affected: `N=M7 V=M6 Z`
 
 **Progress:** 2 of 2 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $24 | zeropage | `BIT oper` | 2 | 3 | 7 | [bit_zp.asm](../test/asm_tests/bit_zp.asm) / [bit_zp.json](../test/asm_tests/bit_zp.json) |
 | [x] | $2C | absolute | `BIT oper` | 3 | 4 | 10 | [bit_abs.asm](../test/asm_tests/bit_abs.asm) / [bit_abs.json](../test/asm_tests/bit_abs.json) |
@@ -783,7 +783,7 @@ Flags affected: `-`
 
 **Progress:** 1 of 1 done (100%)
 
-| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | DFC64 Cycles | Test Case |
+| Done | Opcode | Mode | Syntax | Bytes | 6502 Cycles | S6502C Cycles | Test Case |
 |:----:|:------:|------|--------|:-----:|:-----------:|:------------:|-------|
 | [x] | $EA | implied | `NOP` | 1 | 2 | 4 | [nop.asm](../test/asm_tests/nop.asm) / [nop.json](../test/asm_tests/nop.json) |
 

@@ -8,7 +8,7 @@
 #include <iterator>
 #include <string>
 #include <vector>
-#include "Vdfc64_fpga_full_harness.h"
+#include "Vcoop128_fpga_full_harness.h"
 #include "verilated.h"
 
 const double BIT = 27e6 / 115200;       // in sys_clk cycles
@@ -25,7 +25,7 @@ int main(int argc, char **argv) {
     std::vector<uint8_t> disk((std::istreambuf_iterator<char>(file)), {});
     if (name != "-" && disk.empty()) { fprintf(stderr, "can't read %s\n", argv[1]); return 2; }
 
-    Vdfc64_fpga_full_harness top;
+    Vcoop128_fpga_full_harness top;
     top.uart_rx = 1;
     top.sys_rst_n = 0;
     top.flash_miso = 1;
