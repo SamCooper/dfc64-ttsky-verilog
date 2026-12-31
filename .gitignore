@@ -31,4 +31,5 @@ fpga/**/__pycache__/
 fpga/build/good.txt
 fpga/build/report.txt
 SupportBoard/COOP128-backups
-
+SupportBoard/~*.lck
+docs/ref/

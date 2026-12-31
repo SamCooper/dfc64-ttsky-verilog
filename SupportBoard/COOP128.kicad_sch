@@ -471,7 +471,7 @@
 			(color 0 0 0 0)
 		)
 		(uuid "25eba60a-e5ef-4d7f-8960-c786b36f94bd")
-		(property "Sheetname" "Video and IO"
+		(property "Sheetname" "DAVE II"
 			(at 50.8 14.5284 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -517,7 +517,7 @@
 			(color 0 0 0 0)
 		)
 		(uuid "2d3e9693-04ef-429a-9d63-9f068dd00995")
-		(property "Sheetname" "Demo or Clock"
+		(property "Sheetname" "IO North"
 			(at 50.8 45.0084 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -563,7 +563,7 @@
 			(color 0 0 0 0)
 		)
 		(uuid "80fe597b-953d-4012-9883-3a00a593b7e5")
-		(property "Sheetname" "IO Out"
+		(property "Sheetname" "IO South"
 			(at 101.6 146.6084 0)
 			(show_name no)
 			(do_not_autoplace no)

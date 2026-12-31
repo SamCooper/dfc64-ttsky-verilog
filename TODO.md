@@ -35,7 +35,7 @@ This only needs the Tang Nano. The disk format, memory rules and ROM calls are o
       [data bus resistor](docs/support-board.md#data-bus-series-resistors) value.
 - [ ] Design the power supply: where the 5 V comes from, whether the board needs its own 3.3 V regulator, and how much
       current everything needs.
-- [ ] Choose the pull-up and pull-down values.
+- [x] Choose the [pull-up and pull-down](docs/support-board.md#pull-ups-and-pull-downs) values.
 - [ ] Decide the [expansion header](docs/support-board.md#expansion-header): the connector, its pin order, and how many
       slots.
 - [ ] When the panel arrives, work through its [checks](docs/support-board.md#checks), starting with which side the
@@ -135,7 +135,7 @@ For one support board. Buy spares of anything small. Tick a part off when it is 
       8 for FPGA pins 68–75 must be separate resistors, not arrays.
 - [ ] Plenty of 0 Ω, in the same package size, to replace any 33 Ω that turn out not to be needed. Keep the 100 Ω ones on the
       data bus: they limit the current when two chips drive it at once.
-- [ ] Pull-ups and pull-downs: about 12, including 10 kΩ for reset. The other values aren't chosen yet.
+- [ ] [Pull-ups and pull-downs](docs/support-board.md#pull-ups-and-pull-downs): 11 × 10 kΩ, and 1 × 3.3 kΩ for `IRQ_n`.
 - [ ] Backlight: 6.2 Ω, 10 kΩ and 180 kΩ, and a 10 kΩ knob.
 - [ ] Decoupling capacitors: normally 100 nF for each chip, plus some larger ones for the supplies.
 

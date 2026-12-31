@@ -1,0 +1,13 @@
+(version 1)
+
+# From the Tiny Tapeout demo board: finer tracks and gaps around the 0.5 mm breakout connectors.
+(rule "Breakout connector area"
+   (constraint track_width (min 0.16mm) (opt 0.2mm) (max 0.45mm))
+   (constraint clearance (min 0.16mm) (opt 0.16mm) (max 0.2mm))
+   (condition "A.intersectsCourtyard('TinyTapeout:TT_HRS_CARRIER_REV*') && A.Layer == 'F.Cu' && A.Type != 'Zone'")
+)
+
+(rule "Breakout connector pads"
+   (constraint clearance (min 0.16mm) (opt 0.16mm) (max 0.2mm))
+   (condition "A.Type == 'Pad' && A.memberOfFootprint('TinyTapeout:TT_HRS_CARRIER_REV*')")
+)

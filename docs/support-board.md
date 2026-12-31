@@ -103,7 +103,8 @@ The register is a fifth 74LVC163, which loads but never counts:
 * **`LOAD_BANK_n`** is low while the CPU writes to `$980A`. The FPGA works it out from its copy of the address and
   `MEM_WE_n` without waiting for a clock edge, because it has to reach the 163 before the `CLK` edge that ends the write.
   It goes through the fourth channel of the design selection's level shifter.
-* **Pull-up:** `LOAD_BANK_n` has one on the 163's side, so that nothing loads while the FPGA starts.
+* **Pull-up:** `LOAD_BANK_n` has a [10 kΩ one](#pull-ups-and-pull-downs) on the 163's side, so that nothing loads while
+  the FPGA starts.
 * **Reset:** the 163 clears on a `CLK` edge, so the clock must run while the CPU is held in reset, as it does in the
   [start-up sequence](#clock-reset-and-design-selection).
 * **The fixed RAM is the top 16 KB of the chip.** When A14 is 0, the three gates all give 1, whatever the bank. When A14
@@ -216,7 +217,23 @@ the FPGA, set once it is known.
 Jumpers allow an external clock, reset and design selection, to test the board without the FPGA.
 
 The chip's outputs are disconnected until its design is selected, so the active-low strobes (`LOAD_L_n`,
-`LOAD_H_n`, `ZP_CLR_n`, `MEM_WE_n`, `MEM_OE_n`) need pull-ups and `ADDR_INC` needs a pull-down. `NMI_n` needs a pull-up if it isn't used.
+`LOAD_H_n`, `ZP_CLR_n`, `MEM_WE_n`, `MEM_OE_n`) need pull-ups and `ADDR_INC` needs a pull-down.
+
+### Pull-ups and pull-downs
+
+| Signal | Resistor | Why |
+|:--|:--|:--|
+| `LOAD_L_n`, `LOAD_H_n`, `ZP_CLR_n`, `MEM_WE_n`, `MEM_OE_n` | 10 kΩ to 3.3 V, one each | Off until the design is selected |
+| `ADDR_INC` | 10 kΩ to ground | Off until the design is selected |
+| `LOAD_BANK_n`, on the 163's side | 10 kΩ to 3.3 V | No bank loads while the FPGA starts |
+| `ctrl_sel_inc` | 10 kΩ to ground | No false steps while the FPGA starts |
+| CPU reset | 10 kΩ to ground | Held in reset while the FPGA configures |
+| `NMI_n` | 10 kΩ to 3.3 V | Not used by default |
+| Panel `DISP` | 10 kΩ to 3.3 V | Panel always on |
+| `IRQ_n` | 3.3 kΩ to 3.3 V | Shared: only the resistor brings it back high |
+
+The 10 kΩ values aren't critical: about 4.7 kΩ to 47 kΩ works, because a chip drives the line both ways in normal use, or
+the line never changes. `IRQ_n` is stronger because devices only pull it low, so a weak resistor would make it slow to rise.
 
 ## Chip connection
 
@@ -321,8 +338,10 @@ These are the views from above, with pin 1 at the top left.
   unconnected.
 * **Design selection:** the breakout has 1 kΩ pull-downs on `ctrl_ena` and `ctrl_sel_rst_n`, so whatever drives them must
   supply about 3.3 mA each. `ctrl_sel_inc` has none, so its pull-down goes on this board.
-* **Unused pins:** connect all the grounds, tie `ui[2]`–`ui[7]` to ground, and leave `uo[6]`, `uo[7]` and the reserved pins
-  unconnected. The analogue pins aren't used.
+* **Unused pins:** connect the grounds, except the eight below, tie `ui[2]`–`ui[7]` to ground, and leave `uo[6]`,
+  `uo[7]` and the reserved pins unconnected. The analogue pins aren't used.
+* **Grounds to leave open:** the demo board uses pins 2, 4, 12, 20, 28, 30, 34 and 36 of the 60-pin connector as analogue
+  pins, but the Sky130 breakout grounds them. Leave them unconnected, so that a breakout that uses them is safe too.
 
 ## Testing without the chip
 
@@ -340,7 +359,7 @@ grounds. All signals are 3.3 V.
 
 * Cards have the 6 KB at `$8000`–`$97FF`. A card decodes its own part and drives the data bus only for reads there.
 * *Proposed:* three slots of 2 KB, at `$8000`, `$8800` and `$9000`, with one for each card.
-* `IRQ_n` is shared, with one pull-up on the board. Every device, including the FPGA, only pulls it low or
+* `IRQ_n` is shared, with one 3.3 kΩ pull-up on the board. Every device, including the FPGA, only pulls it low or
   lets go. Software checks each device to find the source.
 
 ## Keyboard and screen
@@ -379,7 +398,7 @@ connector:
   [pins listed for the FPGA](../fpga/io-video-board.md#pins).
 * **Colour bits:** the FPGA drives the top 5, 6 and 5 bits of red, green and blue. Join each unused low bit to a
   top bit of the same colour (R0–R2 to R5–R7, G0–G1 to G6–G7, B0–B2 to B5–B7), so that full white is reached.
-* **DISP:** pull up to 3.3 V. Leave the touch pins unconnected.
+* **DISP:** pull up to 3.3 V with 10 kΩ. Leave the touch pins unconnected.
 * **Signal quality:** the Tang Nano's headers have only one ground pin. Keep the traces short over a solid ground
   plane, fit about 33 Ω in series on each signal, and use the lowest FPGA drive strength that works.
 * **One panel at a time:** the Tang Nano's own connector can be used for the first test pattern, but never fit

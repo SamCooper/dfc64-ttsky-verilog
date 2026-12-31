@@ -1,0 +1,4 @@
+(sym_lib_table
+	(version 7)
+	(lib (name "TinyTapeout")(type "KiCad")(uri "${KIPRJMOD}/TinyTapeout.kicad_sym")(options "")(descr "Breakout board symbols, from the Tiny Tapeout demo board"))
+)

@@ -682,7 +682,7 @@
         "uuid": "e0983c4e-43ea-43ee-ba25-ff284bc6a60c"
       }
     ],
-    "used_designators": "#PWR1-57,1K1,AD_HH1,AD_HL1,AD_LH1,AD_LL1,C1-16,FB1,H1-4,J1-26,JP1-2,Q1-2,R1-18,SW1-3,TT_CON1-2,U1-12,Y1",
+    "used_designators": "#PWR1-58,1K1,AD_HH1,AD_HL1-2,AD_LH1,AD_LL1,C1-17,FB1,H1-4,J1-26,JP1-3,Q1-2,R1-18,SW1-3,TT_CON1-2,U1-12,Y1",
     "variants": []
   },
   "sheets": [
@@ -700,11 +700,11 @@
     ],
     [
       "2d3e9693-04ef-429a-9d63-9f068dd00995",
-      "Demo or Clock"
+      "IO North"
     ],
     [
       "80fe597b-953d-4012-9883-3a00a593b7e5",
-      "IO Out"
+      "IO South"
     ],
     [
       "0df39dd6-b902-40ad-9869-46dcb703b648",
@@ -716,7 +716,7 @@
     ],
     [
       "25eba60a-e5ef-4d7f-8960-c786b36f94bd",
-      "Video and IO"
+      "DAVE II"
     ]
   ],
   "text_variables": {},
