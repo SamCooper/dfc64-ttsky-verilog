@@ -2970,7 +2970,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "74LS163"
+		(property "Value" "74LVC163"
 			(at 87.376 38.862 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2981,7 +2981,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-16_W8.89mm_SMDSocket_LongPads"
+		(property "Footprint" "Package_SO:SOIC-16_3.9x9.9mm_P1.27mm"
 			(at 86.36 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -2992,7 +2992,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "http://www.ti.com/lit/gpn/sn74LS163"
+		(property "Datasheet" ""
 			(at 86.36 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -3003,7 +3003,7 @@
 				)
 			)
 		)
-		(property "Description" "Synchronous 4-bit programmable binary Counter"
+		(property "Description" "Synchronous 4-bit counter, synchronous clear, 3.3 V, SO-16"
 			(at 86.36 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -3176,7 +3176,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "74LS163"
+		(property "Value" "74LVC163"
 			(at 144.3833 109.22 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3187,7 +3187,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-16_W8.89mm_SMDSocket_LongPads"
+		(property "Footprint" "Package_SO:SOIC-16_3.9x9.9mm_P1.27mm"
 			(at 142.24 127 0)
 			(hide yes)
 			(show_name no)
@@ -3198,7 +3198,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "http://www.ti.com/lit/gpn/sn74LS163"
+		(property "Datasheet" ""
 			(at 142.24 127 0)
 			(hide yes)
 			(show_name no)
@@ -3209,7 +3209,7 @@
 				)
 			)
 		)
-		(property "Description" "Synchronous 4-bit programmable binary Counter"
+		(property "Description" "Synchronous 4-bit counter, synchronous clear, 3.3 V, SO-16"
 			(at 142.24 127 0)
 			(hide yes)
 			(show_name no)
@@ -3382,7 +3382,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "74LS163"
+		(property "Value" "74LVC163"
 			(at 88.5033 109.22 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3393,7 +3393,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-16_W8.89mm_SMDSocket_LongPads"
+		(property "Footprint" "Package_SO:SOIC-16_3.9x9.9mm_P1.27mm"
 			(at 86.36 127 0)
 			(hide yes)
 			(show_name no)
@@ -3404,7 +3404,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "http://www.ti.com/lit/gpn/sn74LS163"
+		(property "Datasheet" ""
 			(at 86.36 127 0)
 			(hide yes)
 			(show_name no)
@@ -3415,7 +3415,7 @@
 				)
 			)
 		)
-		(property "Description" "Synchronous 4-bit programmable binary Counter"
+		(property "Description" "Synchronous 4-bit counter, synchronous clear, 3.3 V, SO-16"
 			(at 86.36 127 0)
 			(hide yes)
 			(show_name no)
@@ -3505,7 +3505,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "74LS163"
+		(property "Value" "74LVC163"
 			(at 144.3833 39.37 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3516,7 +3516,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-16_W8.89mm_SMDSocket_LongPads"
+		(property "Footprint" "Package_SO:SOIC-16_3.9x9.9mm_P1.27mm"
 			(at 142.24 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -3527,7 +3527,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "http://www.ti.com/lit/gpn/sn74LS163"
+		(property "Datasheet" ""
 			(at 142.24 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -3538,7 +3538,7 @@
 				)
 			)
 		)
-		(property "Description" "Synchronous 4-bit programmable binary Counter"
+		(property "Description" "Synchronous 4-bit counter, synchronous clear, 3.3 V, SO-16"
 			(at 142.24 55.88 0)
 			(hide yes)
 			(show_name no)
