@@ -21357,4 +21357,15 @@
 			(xyz -0 -0 -90)
 		)
 	)
+	(model "${KIPRJMOD}/3dmodels/TT_Breakout_Sky130_QFN_v3.2.step"
+		(offset
+			(xyz 0 0.05 5.05)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 0)
+		)
+	)
 )

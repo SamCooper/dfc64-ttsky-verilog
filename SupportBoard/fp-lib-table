@@ -1,4 +1,5 @@
 (fp_lib_table
 	(version 7)
 	(lib (name "TinyTapeout")(type "KiCad")(uri "${KIPRJMOD}/TinyTapeout.pretty")(options "")(descr "Breakout board footprints, from the Tiny Tapeout demo board"))
+	(lib (name "COOP128")(type "KiCad")(uri "${KIPRJMOD}/COOP128.pretty")(options "")(descr "Footprints made for the COOP128 boards"))
 )

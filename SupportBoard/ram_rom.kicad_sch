@@ -5,172 +5,6 @@
 	(uuid "44ddbe4d-0f27-464e-aac2-fd2f64a5366e")
 	(paper "A4")
 	(lib_symbols
-		(symbol "Jumper:Jumper_2_Open"
-			(pin_numbers
-				(hide yes)
-			)
-			(pin_names
-				(offset 0)
-				(hide yes)
-			)
-			(exclude_from_sim no)
-			(in_bom yes)
-			(on_board yes)
-			(in_pos_files yes)
-			(duplicate_pin_numbers_are_jumpers no)
-			(property "Reference" "JP"
-				(at 0 2.794 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Value" "Jumper_2_Open"
-				(at 0 -2.286 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Footprint" ""
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Datasheet" ""
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Description" "Jumper, 2-pole, open"
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "ki_keywords" "Jumper SPST"
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "ki_fp_filters" "Jumper* TestPoint*2Pads* TestPoint*Bridge*"
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(symbol "Jumper_2_Open_0_0"
-				(circle
-					(center -2.032 0)
-					(radius 0.508)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(circle
-					(center 2.032 0)
-					(radius 0.508)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-			)
-			(symbol "Jumper_2_Open_0_1"
-				(arc
-					(start -1.524 1.27)
-					(mid 0 1.778)
-					(end 1.524 1.27)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-			)
-			(symbol "Jumper_2_Open_1_1"
-				(pin passive line
-					(at -5.08 0 0)
-					(length 2.54)
-					(name "A"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "1"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin passive line
-					(at 5.08 0 180)
-					(length 2.54)
-					(name "B"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "2"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-			)
-			(embedded_fonts no)
-		)
 		(symbol "74xGxx:74LVC1G32"
 			(exclude_from_sim no)
 			(in_bom yes)
@@ -2774,6 +2608,172 @@
 			)
 			(embedded_fonts no)
 		)
+		(symbol "Jumper:Jumper_2_Open"
+			(pin_numbers
+				(hide yes)
+			)
+			(pin_names
+				(offset 0)
+				(hide yes)
+			)
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(in_pos_files yes)
+			(duplicate_pin_numbers_are_jumpers no)
+			(property "Reference" "JP"
+				(at 0 2.794 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Value" "Jumper_2_Open"
+				(at 0 -2.286 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Footprint" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Datasheet" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Description" "Jumper, 2-pole, open"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_keywords" "Jumper SPST"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_fp_filters" "Jumper* TestPoint*2Pads* TestPoint*Bridge*"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(symbol "Jumper_2_Open_0_0"
+				(circle
+					(center -2.032 0)
+					(radius 0.508)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(circle
+					(center 2.032 0)
+					(radius 0.508)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+			)
+			(symbol "Jumper_2_Open_0_1"
+				(arc
+					(start -1.524 1.27)
+					(mid 0 1.778)
+					(end 1.524 1.27)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+			)
+			(symbol "Jumper_2_Open_1_1"
+				(pin passive line
+					(at -5.08 0 0)
+					(length 2.54)
+					(name "A"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at 5.08 0 180)
+					(length 2.54)
+					(name "B"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+			)
+			(embedded_fonts no)
+		)
 		(symbol "Memory_Flash:SST39SF010"
 			(exclude_from_sim no)
 			(in_bom yes)
@@ -4373,6 +4373,17 @@
 			(embedded_fonts no)
 		)
 	)
+	(text "RAM bank switching. JP6 on: the FPGA can load the bank register.\nJP6 off, for the TT demo board: the bank stays at 0 after a reset."
+		(exclude_from_sim no)
+		(at 17.78 89.535 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "388c113c-7718-4437-82ed-d44d62ce509b")
+	)
 	(text "ROM image select. All jumpers fitted = image 0.\nRemove a jumper to add 1 (A14), 2 (A15) or 4 (A16)."
 		(exclude_from_sim no)
 		(at 216.408 59.182 0)
@@ -4667,6 +4678,16 @@
 			(type default)
 		)
 		(uuid "268d8a97-e34b-4fcf-b4b6-e0221c7789cf")
+	)
+	(wire
+		(pts
+			(xy 22.86 53.34) (xy 22.86 55.88)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "2910d8f2-5061-47b5-b1a5-6840bf7c35ca")
 	)
 	(wire
 		(pts
@@ -4980,6 +5001,16 @@
 	)
 	(wire
 		(pts
+			(xy 22.86 68.58) (xy 25.4 68.58)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "809a612e-5ed4-4f08-a9e7-8b58d4704a1c")
+	)
+	(wire
+		(pts
 			(xy 43.18 30.48) (xy 50.8 30.48)
 		)
 		(stroke
@@ -5097,6 +5128,26 @@
 			(type default)
 		)
 		(uuid "b3364578-3fb6-4977-8a2f-4cb320fbdbc6")
+	)
+	(wire
+		(pts
+			(xy 22.86 66.04) (xy 22.86 68.58)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "b4fbb91c-6b74-42c2-85dc-373f98c27bd7")
+	)
+	(wire
+		(pts
+			(xy 43.18 53.34) (xy 22.86 53.34)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "b853b9ed-6367-4c67-98f4-45c5e656bfcc")
 	)
 	(wire
 		(pts
@@ -5267,6 +5318,16 @@
 			(type default)
 		)
 		(uuid "ffc2d8e7-bd27-4a98-88fa-ebe1a77ea14b")
+	)
+	(label "LOAD_BANK_n"
+		(at 25.4 53.34 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "19f5ec9e-898e-4e4e-af4c-4c7af35e009a")
 	)
 	(global_label "ADDR12"
 		(shape input)
@@ -6660,6 +6721,30 @@
 			)
 		)
 	)
+	(global_label "TT_UIN7"
+		(shape input)
+		(at 25.4 68.58 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "d836546a-43bf-450e-9155-c19aa8972197")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 25.4 68.58 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+	)
 	(global_label "DATA0"
 		(shape bidirectional)
 		(at 162.56 91.44 0)
@@ -7462,7 +7547,8 @@
 	)
 	(symbol
 		(lib_id "Device:R_Pack04")
-		(at 157.48 104.14 90)
+		(at 157.48 106.68 90)
+		(mirror x)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -7472,7 +7558,7 @@
 		(dnp no)
 		(uuid "11ab8a8f-ae95-4bca-ad47-39d901730cff")
 		(property "Reference" "RN2"
-			(at 155.2 111.76 90)
+			(at 155.194 111.76 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7482,7 +7568,7 @@
 			)
 		)
 		(property "Value" "100R"
-			(at 160.3 111.76 90)
+			(at 160.02 111.76 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7492,7 +7578,7 @@
 			)
 		)
 		(property "Footprint" "Resistor_SMD:R_Array_Convex_4x0603"
-			(at 157.48 104.14 0)
+			(at 157.48 106.68 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7503,7 +7589,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 157.48 104.14 0)
+			(at 157.48 106.68 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7514,7 +7600,7 @@
 			)
 		)
 		(property "Description" "4 resistor array, 100 ohm, data bus series resistors"
-			(at 157.48 104.14 0)
+			(at 157.48 106.68 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8043,7 +8129,8 @@
 	)
 	(symbol
 		(lib_id "Device:R_Pack04")
-		(at 254 96.52 90)
+		(at 254 99.06 90)
+		(mirror x)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -8053,7 +8140,7 @@
 		(dnp no)
 		(uuid "6a753b94-5e2b-4025-b51d-28856545ae84")
 		(property "Reference" "RN4"
-			(at 251.72 104.14 90)
+			(at 251.714 104.902 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -8063,7 +8150,7 @@
 			)
 		)
 		(property "Value" "100R"
-			(at 256.82 104.14 90)
+			(at 256.54 104.902 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -8073,7 +8160,7 @@
 			)
 		)
 		(property "Footprint" "Resistor_SMD:R_Array_Convex_4x0603"
-			(at 254 96.52 0)
+			(at 254 99.06 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8084,7 +8171,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 254 96.52 0)
+			(at 254 99.06 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8095,7 +8182,7 @@
 			)
 		)
 		(property "Description" "4 resistor array, 100 ohm, data bus series resistors"
-			(at 254 96.52 0)
+			(at 254 99.06 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8133,6 +8220,85 @@
 			(project "COOP128"
 				(path "/e0983c4e-43ea-43ee-ba25-ff284bc6a60c/b342c459-1f55-4839-8fcd-0f438e19fcfa"
 					(reference "RN4")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Jumper:Jumper_2_Open")
+		(at 22.86 60.96 90)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "6c04bb5a-0a1e-4531-ad29-4b8cd619afa9")
+		(property "Reference" "JP6"
+			(at 28.46 59.69 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "BANK_ENABLE"
+			(at 33.06 62.23 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"
+			(at 22.86 60.96 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 22.86 60.96 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Jumper, 2-pole, open"
+			(at 22.86 60.96 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "d0a6f080-ceff-4787-b148-0ad14e4136b6")
+		)
+		(pin "2"
+			(uuid "fd3b9ed6-1128-47a2-9068-c3bd5a47f717")
+		)
+		(instances
+			(project "COOP128"
+				(path "/e0983c4e-43ea-43ee-ba25-ff284bc6a60c/b342c459-1f55-4839-8fcd-0f438e19fcfa"
+					(reference "JP6")
 					(unit 1)
 				)
 			)
@@ -8256,7 +8422,8 @@
 	)
 	(symbol
 		(lib_id "Device:R_Pack04")
-		(at 157.48 93.98 90)
+		(at 157.48 96.52 90)
+		(mirror x)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -8266,7 +8433,7 @@
 		(dnp no)
 		(uuid "70a3f82c-1ed5-4de9-866f-31c84f6f0ed8")
 		(property "Reference" "RN1"
-			(at 155.2 87.63 90)
+			(at 155.702 88.9 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -8276,7 +8443,7 @@
 			)
 		)
 		(property "Value" "100R"
-			(at 160.3 87.63 90)
+			(at 160.02 88.9 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -8286,7 +8453,7 @@
 			)
 		)
 		(property "Footprint" "Resistor_SMD:R_Array_Convex_4x0603"
-			(at 157.48 93.98 0)
+			(at 157.48 96.52 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8297,7 +8464,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 157.48 93.98 0)
+			(at 157.48 96.52 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8308,7 +8475,7 @@
 			)
 		)
 		(property "Description" "4 resistor array, 100 ohm, data bus series resistors"
-			(at 157.48 93.98 0)
+			(at 157.48 96.52 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9040,10 +9207,9 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(fields_autoplaced yes)
 		(uuid "a6cbba0b-6d1e-41f7-9cb6-797eac21f12b")
 		(property "Reference" "U4"
-			(at 235.8233 77.47 0)
+			(at 239.776 147.066 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -9054,7 +9220,7 @@
 			)
 		)
 		(property "Value" "SST39LF010-55-4C-NHE"
-			(at 235.8233 80.01 0)
+			(at 236.22 76.2 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -9839,7 +10005,8 @@
 	)
 	(symbol
 		(lib_id "Device:R_Pack04")
-		(at 254 86.36 90)
+		(at 254 88.9 90)
+		(mirror x)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -9849,7 +10016,7 @@
 		(dnp no)
 		(uuid "d1cc999a-67ce-4b9e-869c-45ee35aa70c9")
 		(property "Reference" "RN3"
-			(at 251.72 77.47 90)
+			(at 252.222 80.772 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -9859,7 +10026,7 @@
 			)
 		)
 		(property "Value" "100R"
-			(at 256.82 77.47 90)
+			(at 256.794 80.772 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -9869,7 +10036,7 @@
 			)
 		)
 		(property "Footprint" "Resistor_SMD:R_Array_Convex_4x0603"
-			(at 254 86.36 0)
+			(at 254 88.9 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9880,7 +10047,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 254 86.36 0)
+			(at 254 88.9 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9891,7 +10058,7 @@
 			)
 		)
 		(property "Description" "4 resistor array, 100 ohm, data bus series resistors"
-			(at 254 86.36 0)
+			(at 254 88.9 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10561,169 +10728,5 @@
 				)
 			)
 		)
-	)
-	(wire
-		(pts
-			(xy 43.18 53.34) (xy 22.86 53.34)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "b853b9ed-6367-4c67-98f4-45c5e656bfcc")
-	)
-	(wire
-		(pts
-			(xy 22.86 53.34) (xy 22.86 55.88)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "2910d8f2-5061-47b5-b1a5-6840bf7c35ca")
-	)
-	(label "LOAD_BANK_n"
-		(at 25.4 53.34 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "19f5ec9e-898e-4e4e-af4c-4c7af35e009a")
-	)
-	(symbol
-		(lib_id "Jumper:Jumper_2_Open")
-		(at 22.86 60.96 90)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "6c04bb5a-0a1e-4531-ad29-4b8cd619afa9")
-		(property "Reference" "JP6"
-			(at 28.46 59.69 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "BANK_ENABLE"
-			(at 33.06 62.23 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"
-			(at 22.86 60.96 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 22.86 60.96 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Jumper, 2-pole, open"
-			(at 22.86 60.96 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "d0a6f080-ceff-4787-b148-0ad14e4136b6")
-		)
-		(pin "2"
-			(uuid "fd3b9ed6-1128-47a2-9068-c3bd5a47f717")
-		)
-		(instances
-			(project "COOP128"
-				(path "/e0983c4e-43ea-43ee-ba25-ff284bc6a60c/b342c459-1f55-4839-8fcd-0f438e19fcfa"
-					(reference "JP6")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(wire
-		(pts
-			(xy 22.86 66.04) (xy 22.86 68.58)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "b4fbb91c-6b74-42c2-85dc-373f98c27bd7")
-	)
-	(wire
-		(pts
-			(xy 22.86 68.58) (xy 25.4 68.58)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "809a612e-5ed4-4f08-a9e7-8b58d4704a1c")
-	)
-	(global_label "TT_UIN7"
-		(shape input)
-		(at 25.4 68.58 0)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "d836546a-43bf-450e-9155-c19aa8972197")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 25.4 68.58 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-	)
-	(text "RAM bank switching. JP6 on: the FPGA can load the bank register.\nJP6 off, for the TT demo board: the bank stays at 0 after a reset."
-		(exclude_from_sim no)
-		(at 17.78 89.535 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "388c113c-7718-4437-82ed-d44d62ce509b")
 	)
 )

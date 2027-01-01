@@ -1,0 +1,307 @@
+(footprint "MiniDIN-6_SameSky_MD-60SM_Horizontal"
+	(version 20241229)
+	(generator "pcbnew")
+	(generator_version "9.0")
+	(layer "F.Cu")
+	(descr "Same Sky (CUI Devices) MD-60SM 6-pin mini-DIN socket, right angle, shielded, PS/2. Hole layout for date codes after 03/03/2022, docs/ref/md-sm.pdf page 3")
+	(tags "mini-DIN PS/2 keyboard MD-60SM")
+	(property "Reference" "REF**"
+		(at -1.3 -7 0)
+		(layer "F.SilkS")
+		(uuid "431774ac-59e3-49e8-9da0-fcbce52b928e")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Value" "MD-60SM"
+		(at -1.3 9.7 0)
+		(layer "F.Fab")
+		(uuid "d3c8e175-85e6-40e8-81b2-37a84c334908")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(attr through_hole)
+	(fp_line
+		(start -8.44 -4.5)
+		(end 5.84 -4.5)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "64fddc0b-aa53-449c-b6b9-1b7dcd41396f")
+	)
+	(fp_line
+		(start 5.84 -4.5)
+		(end 5.84 8.5)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "08dbe89a-ca11-4a47-90a6-7b2bbde8fffc")
+	)
+	(fp_line
+		(start 5.84 8.5)
+		(end -8.44 8.5)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "e1ad6150-0cec-4b9f-8054-dbf0d4719ac0")
+	)
+	(fp_line
+		(start -8.44 8.5)
+		(end -8.44 -4.5)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "c726c19b-d32f-40ae-bf52-0fbab62696d9")
+	)
+	(fp_line
+		(start -9.3 -5.75)
+		(end 6.7 -5.75)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "6ec84b4b-19f2-48c9-9711-2bbb379d98e3")
+	)
+	(fp_line
+		(start 6.7 -5.75)
+		(end 6.7 8.75)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "2713c198-f390-4c22-af7d-6c26011e79ac")
+	)
+	(fp_line
+		(start 6.7 8.75)
+		(end -9.3 8.75)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "43721e08-b546-4f69-bb18-33c21910f966")
+	)
+	(fp_line
+		(start -9.3 8.75)
+		(end -9.3 -5.75)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "3e940243-14be-4378-b72a-9aec527f81f2")
+	)
+	(fp_line
+		(start -10.3 8.5)
+		(end 7.7 8.5)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+		(uuid "02e516b6-82ac-4357-ac04-7996cecbdd8f")
+	)
+	(fp_text user "PCB edge"
+		(at -1.3 7.7 0)
+		(layer "Dwgs.User")
+		(uuid "bc811f76-e811-4c74-9759-f04a9fcf28ad")
+		(effects
+			(font
+				(size 0.8 0.8)
+				(thickness 0.120)
+			)
+		)
+	)
+	(fp_text user "${REFERENCE}"
+		(at -1.3 -3.4 0)
+		(layer "F.Fab")
+		(uuid "382f3429-02a5-4af1-96c5-b4586671b513")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.150)
+			)
+		)
+	)
+	(fp_line
+		(start -8.549999999999999 -4.61)
+		(end 5.95 -4.61)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "78e80ed9-c588-41a2-9832-fbf4bcfb0977")
+	)
+	(fp_line
+		(start -8.549999999999999 -4.61)
+		(end -8.549999999999999 0.95)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "0b79429d-040d-4dbf-bc72-28a71189b332")
+	)
+	(fp_line
+		(start -8.549999999999999 5.05)
+		(end -8.549999999999999 7.9)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "5999db59-6806-4ec7-ac71-5829d0a1be1d")
+	)
+	(fp_line
+		(start 5.95 -4.61)
+		(end 5.95 0.95)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "670421b6-4ae8-465a-9908-4ca5af01487b")
+	)
+	(fp_line
+		(start 5.95 5.05)
+		(end 5.95 7.9)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "ae95fc3d-e7b7-45a5-999a-a249478365b0")
+	)
+	(fp_line
+		(start -0.3 1.45)
+		(end 0.3 1.45)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "4c65c284-5909-41d5-9987-ae9c00699e8b")
+	)
+	(fp_line
+		(start 0.3 1.45)
+		(end 0 1.1)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "b06eb48b-c8ec-42f6-9e0e-6688a4178f26")
+	)
+	(fp_line
+		(start 0 1.1)
+		(end -0.3 1.45)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "19bde55a-1150-4b09-afdc-3957c3c7b21a")
+	)
+	(pad "1" thru_hole rect
+		(at 0 0)
+		(size 1.55 1.55)
+		(drill 0.95)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "f057ca1f-053c-426f-a5c9-578914e0ab98")
+	)
+	(pad "2" thru_hole circle
+		(at -2.6 0)
+		(size 1.55 1.55)
+		(drill 0.95)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "ac7e02a2-d113-4169-aad0-bd222f42a33f")
+	)
+	(pad "3" thru_hole circle
+		(at 2.1 0)
+		(size 1.55 1.55)
+		(drill 0.95)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "ddb2b635-0f0c-463e-9d13-f61e52c71fb0")
+	)
+	(pad "4" thru_hole circle
+		(at -4.7 0)
+		(size 1.55 1.55)
+		(drill 0.95)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "31e8a98e-c7c3-4067-874d-6af46a894523")
+	)
+	(pad "5" thru_hole circle
+		(at 2.1 -2.5)
+		(size 1.55 1.55)
+		(drill 0.95)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "65e7d6d8-b8c7-4929-8de3-e8221ce15861")
+	)
+	(pad "6" thru_hole circle
+		(at -4.7 -2.5)
+		(size 1.55 1.55)
+		(drill 0.95)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "be816aef-09b1-41e5-8acb-21d059c8b801")
+	)
+	(pad "SH" thru_hole oval
+		(at -1.3 3.8)
+		(size 3.4 1.8)
+		(drill oval 2.4 0.8)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "274361e3-08e6-40f9-91bd-4a0d71761387")
+	)
+	(pad "SH" thru_hole oval
+		(at -8.05 3.0)
+		(size 2.0 3.6)
+		(drill oval 1 2.6)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "b562a9ba-af47-4a5f-8bc6-3db044f2f90b")
+	)
+	(pad "SH" thru_hole oval
+		(at 5.45 3.0)
+		(size 2.0 3.6)
+		(drill oval 1 2.6)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "6ad4343d-84d6-473f-a463-8ccc041b2e9b")
+	)
+	(embedded_fonts no)
+	(model "${KIPRJMOD}/3dmodels/MiniDIN-6_SameSky_MD-60SM.step"
+		(offset
+			(xyz 0 0 0)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 0)
+		)
+	)
+)

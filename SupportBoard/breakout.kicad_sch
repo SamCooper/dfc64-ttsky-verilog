@@ -2391,6 +2391,243 @@
 					)
 				)
 			)
+			(symbol "TT_HRS_BREAKOUT_REVB_7_1"
+				(rectangle
+					(start -7.62 10.16)
+					(end 7.62 -10.16)
+					(stroke
+						(width 0)
+						(type solid)
+					)
+					(fill
+						(type background)
+					)
+				)
+				(text "NOT CONNECTED"
+					(at 0 8.89 0)
+					(effects
+						(font
+							(size 1 1)
+						)
+					)
+				)
+				(pin no_connect line
+					(at -10.16 5.08 0)
+					(length 2.54)
+					(name "L25"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "L25"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin no_connect line
+					(at -10.16 2.54 0)
+					(length 2.54)
+					(name "L29"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "L29"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -10.16 0 0)
+					(length 2.54)
+					(name "res_extra"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "L60"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin no_connect line
+					(at -10.16 -2.54 0)
+					(length 2.54)
+					(name "R14"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "R14"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin no_connect line
+					(at -10.16 -5.08 0)
+					(length 2.54)
+					(name "R23"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "R23"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin no_connect line
+					(at -10.16 -7.62 0)
+					(length 2.54)
+					(name "R24"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "R24"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin no_connect line
+					(at 10.16 5.08 180)
+					(length 2.54)
+					(name "R25"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "R25"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin no_connect line
+					(at 10.16 2.54 180)
+					(length 2.54)
+					(name "R27"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "R27"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin no_connect line
+					(at 10.16 0 180)
+					(length 2.54)
+					(name "R32"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "R32"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin no_connect line
+					(at 10.16 -2.54 180)
+					(length 2.54)
+					(name "R34"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "R34"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin no_connect line
+					(at 10.16 -5.08 180)
+					(length 2.54)
+					(name "R49"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "R49"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin no_connect line
+					(at 10.16 -7.62 180)
+					(length 2.54)
+					(name "R50"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "R50"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+			)
 			(embedded_fonts no)
 		)
 		(symbol "power:+3.3V"
@@ -2648,6 +2885,17 @@
 			(embedded_fonts no)
 		)
 	)
+	(text "C22 and C23 go beside TT_CON1 and TT_CON2."
+		(exclude_from_sim no)
+		(at 25.4 71.12 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "82fe0306-1ebe-461d-83dd-c5fb83e68aaa")
+	)
 	(text "J30 is the whole breakout board. TT_CON1 (60-pin, L pads)\nand TT_CON2 (50-pin, R pads) are the real connectors,\nfor the parts list and placement."
 		(exclude_from_sim no)
 		(at 25.4 127 0)
@@ -2713,6 +2961,12 @@
 		(uuid "772f18e6-2b4f-4b45-a40e-69ec5860cf8b")
 	)
 	(junction
+		(at 60.96 43.18)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "7c410910-345b-46c4-ac4d-82cadc4185ac")
+	)
+	(junction
 		(at 55.88 160.02)
 		(diameter 0)
 		(color 0 0 0 0)
@@ -2735,6 +2989,12 @@
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "c0b12490-319a-46bd-8b29-573158b3a93e")
+	)
+	(junction
+		(at 45.72 43.18)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "c9bb9645-ec73-4467-b8f9-cced83f697ec")
 	)
 	(junction
 		(at 43.18 160.02)
@@ -2853,6 +3113,10 @@
 		(uuid "b52e2f85-d8b7-55b7-81f9-44c5c35756e2")
 	)
 	(no_connect
+		(at 180.34 50.8)
+		(uuid "ba4989a0-4190-443f-a8db-5b2686be5a66")
+	)
+	(no_connect
 		(at 236.22 116.84)
 		(uuid "c123a147-55b2-5856-89c5-87946048d74b")
 	)
@@ -2962,6 +3226,16 @@
 	)
 	(wire
 		(pts
+			(xy 60.96 43.18) (xy 45.72 43.18)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "55dd3ad7-f18d-48c0-b93e-a5a8039bfa36")
+	)
+	(wire
+		(pts
 			(xy 60.96 43.18) (xy 68.58 43.18)
 		)
 		(stroke
@@ -3009,6 +3283,16 @@
 			(type default)
 		)
 		(uuid "7d94b1f7-a568-420c-99c0-91f417c4f925")
+	)
+	(wire
+		(pts
+			(xy 45.72 43.18) (xy 30.48 43.18)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "844ff4b9-1b3b-4b6d-b2f7-ca6666371b6c")
 	)
 	(wire
 		(pts
@@ -4167,6 +4451,83 @@
 		)
 	)
 	(symbol
+		(lib_id "power:GND")
+		(at 45.72 50.8 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "016af592-f228-457f-83e8-d41d95f3f8b6")
+		(property "Reference" "#PWR01201"
+			(at 45.72 57.15 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 45.72 55.88 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 45.72 50.8 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 45.72 50.8 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"GND\""
+			(at 45.72 50.8 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "530e192c-1f86-4ce2-91a3-90b419a4f06b")
+		)
+		(instances
+			(project "COOP128"
+				(path "/e0983c4e-43ea-43ee-ba25-ff284bc6a60c/a8633263-99cf-431b-bd65-951ff1788c57"
+					(reference "#PWR01201")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
 		(lib_id "TinyTapeout:Carrier_PinHeader")
 		(at 45.72 96.52 0)
 		(unit 1)
@@ -4444,6 +4805,85 @@
 		)
 	)
 	(symbol
+		(lib_id "Device:C")
+		(at 30.48 46.99 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "2087c112-bf37-4c2b-a34e-fd8421f70094")
+		(property "Reference" "C23"
+			(at 35.48 45.72 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "10uF"
+			(at 36.08 48.26 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Capacitor_SMD:C_0805_2012Metric_Pad1.18x1.45mm_HandSolder"
+			(at 30.48 46.99 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 30.48 46.99 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Capacitor, X7R or X5R"
+			(at 30.48 46.99 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "e0494a17-c5a4-4037-a8da-23abd629f13a")
+		)
+		(pin "2"
+			(uuid "b2873027-6d9a-4f03-8328-1349800469bb")
+		)
+		(instances
+			(project "COOP128"
+				(path "/e0983c4e-43ea-43ee-ba25-ff284bc6a60c/a8633263-99cf-431b-bd65-951ff1788c57"
+					(reference "C23")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
 		(lib_id "Device:R")
 		(at 81.28 163.83 0)
 		(unit 1)
@@ -4675,6 +5115,83 @@
 			(project "COOP128"
 				(path "/e0983c4e-43ea-43ee-ba25-ff284bc6a60c/a8633263-99cf-431b-bd65-951ff1788c57"
 					(reference "R52")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 30.48 50.8 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "3e38c372-278e-49d0-bc13-0961d6454135")
+		(property "Reference" "#PWR01202"
+			(at 30.48 57.15 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 30.48 55.88 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 30.48 50.8 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 30.48 50.8 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"GND\""
+			(at 30.48 50.8 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "a4abcdc4-c1d9-4d4c-b4d6-93449d848e85")
+		)
+		(instances
+			(project "COOP128"
+				(path "/e0983c4e-43ea-43ee-ba25-ff284bc6a60c/a8633263-99cf-431b-bd65-951ff1788c57"
+					(reference "#PWR01202")
 					(unit 1)
 				)
 			)
@@ -4990,6 +5507,488 @@
 				(path "/e0983c4e-43ea-43ee-ba25-ff284bc6a60c/a8633263-99cf-431b-bd65-951ff1788c57"
 					(reference "#PWR0601")
 					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:C")
+		(at 45.72 46.99 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "6cf3d212-8d1d-41db-a125-77b2ea8dcf21")
+		(property "Reference" "C22"
+			(at 50.72 45.72 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "100nF"
+			(at 51.92 48.26 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Capacitor_SMD:C_0805_2012Metric_Pad1.18x1.45mm_HandSolder"
+			(at 45.72 46.99 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 45.72 46.99 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Capacitor, X7R or X5R"
+			(at 45.72 46.99 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "a533ad06-3748-4447-b9a3-6a0d18a08055")
+		)
+		(pin "2"
+			(uuid "e2185105-2a15-4db1-a459-39ae78157a75")
+		)
+		(instances
+			(project "COOP128"
+				(path "/e0983c4e-43ea-43ee-ba25-ff284bc6a60c/a8633263-99cf-431b-bd65-951ff1788c57"
+					(reference "C22")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "TinyTapeout:TT_HRS_BREAKOUT_REVB")
+		(at 190.5 50.8 0)
+		(unit 7)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "73a6b56b-57e3-4879-b0ac-f13522bd9318")
+		(property "Reference" "J30"
+			(at 190.5 36.79 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "TT_HRS_BREAKOUT_REVB"
+			(at 190.5 39.33 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "TinyTapeout:TT_HRS_CARRIER_REVC"
+			(at 190.5 50.8 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 190.5 50.8 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Tiny Tapeout breakout board: both connectors as one part"
+			(at 190.5 50.8 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "R16"
+			(uuid "9c47164b-e5ba-477c-8f3e-365b2ac6976d")
+		)
+		(pin "R18"
+			(uuid "de158dc3-3574-4393-a339-fac5822f2983")
+		)
+		(pin "R22"
+			(uuid "6c1f83f0-244f-4be1-8c6b-983b0419337b")
+		)
+		(pin "R26"
+			(uuid "7b4e75cf-f342-436d-a59f-9c84035f46fe")
+		)
+		(pin "R30"
+			(uuid "e5ed1646-997a-4a34-982d-d73da9134e0e")
+		)
+		(pin "R36"
+			(uuid "b53a5c7c-6fd4-497b-930d-7f9771a77506")
+		)
+		(pin "R40"
+			(uuid "c72a3e46-b84f-40f2-ba74-aa2fa374a8cd")
+		)
+		(pin "R42"
+			(uuid "ce95f867-4c9c-40a2-80db-7f44078e4689")
+		)
+		(pin "L1"
+			(uuid "ec9b0c78-12af-4e11-b878-507fd09628c8")
+		)
+		(pin "L3"
+			(uuid "86d959e2-ae8a-4404-90a3-2879498eeb28")
+		)
+		(pin "L8"
+			(uuid "fc71ef2b-5f1a-426e-a728-97dabf84e212")
+		)
+		(pin "L11"
+			(uuid "731b55c0-953f-4c42-9c7c-d36e12596e14")
+		)
+		(pin "L16"
+			(uuid "0ff1c4a4-8b3a-40b9-b6d2-4b418ab59543")
+		)
+		(pin "L19"
+			(uuid "2ba064f6-0e78-4d31-be8d-0c4e15b0bd59")
+		)
+		(pin "L24"
+			(uuid "7d68288c-e23b-4f4a-a604-cf0ada729813")
+		)
+		(pin "L27"
+			(uuid "87fe64b8-d96c-475e-b47e-7686cdd51b89")
+		)
+		(pin "L32"
+			(uuid "f81d39d6-23fe-484c-95d6-eb7b2ef06937")
+		)
+		(pin "L35"
+			(uuid "3f3611df-4c58-4e06-81b6-dd4d4714132c")
+		)
+		(pin "L40"
+			(uuid "ab209761-0346-45b3-8991-aa62dedde1df")
+		)
+		(pin "L43"
+			(uuid "ab967268-a4af-46f3-9e7b-638187c6e1c7")
+		)
+		(pin "L48"
+			(uuid "ef543152-d330-42e6-a897-f6d833087774")
+		)
+		(pin "L51"
+			(uuid "ce329b77-c477-4a98-9db0-ea7c5df953a2")
+		)
+		(pin "L55"
+			(uuid "0b46db57-14aa-4eb1-8e20-5d2ff8435231")
+		)
+		(pin "L56"
+			(uuid "672820e7-0b1b-46f8-a0a3-eb18ed1747e2")
+		)
+		(pin "L59"
+			(uuid "a41c292d-30ac-434e-b482-1cc1cbfaca72")
+		)
+		(pin "R1"
+			(uuid "81cffef2-832d-47b8-8202-48c6f0f250b1")
+		)
+		(pin "R2"
+			(uuid "c7a2693f-d819-4b30-b661-9f9cc5998515")
+		)
+		(pin "R4"
+			(uuid "48cc51ce-fd3c-4f37-bae1-869a4a7a3ed0")
+		)
+		(pin "R6"
+			(uuid "b5b334a1-9ff6-40c3-b7f5-d0bf6652f42c")
+		)
+		(pin "R8"
+			(uuid "c542d4e3-586a-4b0d-ab4a-bf01ff81b6d9")
+		)
+		(pin "R10"
+			(uuid "b3921be9-24e5-4d8c-8a53-65f64601f81b")
+		)
+		(pin "R11"
+			(uuid "28b9a01d-2ce4-4bfe-b655-1634baaa41d2")
+		)
+		(pin "R12"
+			(uuid "c46d2b71-5de2-4bb3-a0bb-0c08c950bb77")
+		)
+		(pin "R20"
+			(uuid "e5bf0657-3a77-418c-b2fa-cfbbf6005e74")
+		)
+		(pin "R21"
+			(uuid "bdf4c971-e8c0-47b5-8c17-55ce414f51d9")
+		)
+		(pin "R28"
+			(uuid "cf68cca2-184b-4466-af41-b7d6259d13b1")
+		)
+		(pin "R33"
+			(uuid "aa7c47f2-852b-4e8e-a990-8a675469420a")
+		)
+		(pin "R38"
+			(uuid "c073578a-2874-4b60-ad03-0f8cfc5121d6")
+		)
+		(pin "R41"
+			(uuid "67ab9a41-4816-46db-8e19-211a39c9178c")
+		)
+		(pin "R44"
+			(uuid "553ad9f2-ce86-4baa-beba-a33ea0ff7d1d")
+		)
+		(pin "R45"
+			(uuid "9ec2be7d-11fb-498d-9199-eebb0764c3a9")
+		)
+		(pin "R48"
+			(uuid "66507a30-8a1a-47b8-a06c-0cf7e8f9065b")
+		)
+		(pin "L53"
+			(uuid "4ae535cf-38be-4ba7-82d9-bf1050758867")
+		)
+		(pin "L57"
+			(uuid "bc9dfc4b-2fc7-485e-a2d0-25d7a83daf06")
+		)
+		(pin "R29"
+			(uuid "638f2c1c-fb49-4a6f-a97d-54d4594621db")
+		)
+		(pin "R31"
+			(uuid "b8f18f9a-0f3f-4848-b557-67be3ec72cc2")
+		)
+		(pin "R35"
+			(uuid "e7c149ab-474e-4a83-b07e-8c7a28769c94")
+		)
+		(pin "R37"
+			(uuid "e20e41c9-8ffe-4da1-8a8e-948f352ff276")
+		)
+		(pin "R39"
+			(uuid "3d8caa2e-2f0e-4e0e-abeb-fb8183867e6a")
+		)
+		(pin "R43"
+			(uuid "8783b2a5-d678-4873-b314-7d0ae2baa4b8")
+		)
+		(pin "R46"
+			(uuid "e5f3adbf-7564-49e5-8fd4-5c1a43cde00c")
+		)
+		(pin "R47"
+			(uuid "7ba71a8b-3eb4-4636-9ebc-d3e6face4920")
+		)
+		(pin "L5"
+			(uuid "3992a00f-d3ad-4c7d-a289-8659bec7615e")
+		)
+		(pin "L7"
+			(uuid "ff2a0ab6-219c-4260-9dc5-bac08e7b64c0")
+		)
+		(pin "L9"
+			(uuid "4a6b826f-7058-4cd2-bb77-f218b01aeb09")
+		)
+		(pin "L13"
+			(uuid "9b9c618e-eaf9-4ec4-a4b3-14ea7893f64f")
+		)
+		(pin "L15"
+			(uuid "7bfe6d61-a917-40e8-b503-22695da68f43")
+		)
+		(pin "L17"
+			(uuid "3eab539e-8086-4a6d-b8e0-a216904be37b")
+		)
+		(pin "L21"
+			(uuid "a41b4a9a-6778-4ec0-a9aa-cd6751c4c306")
+		)
+		(pin "L23"
+			(uuid "91a963bb-87fd-4231-b34b-7a8860ecf3de")
+		)
+		(pin "L31"
+			(uuid "b4b85a88-a7f9-4759-990f-cca8a675a61a")
+		)
+		(pin "L33"
+			(uuid "23edd20b-1a5c-4722-9e76-9dbb13a86c99")
+		)
+		(pin "L37"
+			(uuid "8f4d2367-cacb-4d57-a8aa-b8dbfd712050")
+		)
+		(pin "L39"
+			(uuid "5a2869c9-8a99-4605-b326-c11b4ccd6491")
+		)
+		(pin "L41"
+			(uuid "203cd69e-3a3c-4b18-82b4-c68fc89879e9")
+		)
+		(pin "L45"
+			(uuid "9b900c13-41c5-4110-8081-317d0e4be22f")
+		)
+		(pin "L47"
+			(uuid "0bf95da0-448e-4fb5-bcba-9975185e5242")
+		)
+		(pin "L49"
+			(uuid "d9d10afd-0e64-4c12-888a-612f99158957")
+		)
+		(pin "R3"
+			(uuid "e01c458d-60be-43bc-ac96-bd22d5d3924e")
+		)
+		(pin "R5"
+			(uuid "300a902f-b3a4-47a9-a0f7-458c0af20a7f")
+		)
+		(pin "R7"
+			(uuid "b4fe7746-4a39-4eed-8724-6cc2ec7ccfa0")
+		)
+		(pin "R9"
+			(uuid "c8c67244-120d-4050-acd3-5cf60a92ba69")
+		)
+		(pin "R13"
+			(uuid "d32782a4-b6a2-492c-adb8-8b8f9dfd0ca4")
+		)
+		(pin "R15"
+			(uuid "3e348311-8263-4eea-949d-21f222aa41df")
+		)
+		(pin "R17"
+			(uuid "fbc99a33-ebe8-405d-bef1-3dc7829c17f0")
+		)
+		(pin "R19"
+			(uuid "5259653b-be3b-4e29-af44-c6981828da30")
+		)
+		(pin "L2"
+			(uuid "9d27d50f-7b32-413f-a9b0-e9edf81586ce")
+		)
+		(pin "L4"
+			(uuid "96a8fcb2-6e3f-41dc-951e-4c05d49cd435")
+		)
+		(pin "L6"
+			(uuid "945db570-e919-4ea0-b5c0-708db2af0462")
+		)
+		(pin "L10"
+			(uuid "f7c9dfde-b6ba-4510-9c41-ca99c6c611ce")
+		)
+		(pin "L12"
+			(uuid "bda5e2db-85e4-438c-9ae9-f2554279a896")
+		)
+		(pin "L14"
+			(uuid "dadea2e7-faa2-435e-bfae-92d7a941dd1b")
+		)
+		(pin "L18"
+			(uuid "101790b5-7e8a-457b-b5f1-9ec5b5c55f2f")
+		)
+		(pin "L20"
+			(uuid "8b5ca2f6-460f-49b9-9763-acd31f85d055")
+		)
+		(pin "L22"
+			(uuid "fa3354d1-d532-442c-85f0-6b6f846013f4")
+		)
+		(pin "L26"
+			(uuid "baa45c3c-c1b9-4e2b-90b6-856c4a12127c")
+		)
+		(pin "L28"
+			(uuid "bcb7a062-69e9-4c04-8bdb-5c9e967fca71")
+		)
+		(pin "L30"
+			(uuid "4c9438da-fe0e-4920-86f9-51ae9b99735b")
+		)
+		(pin "L34"
+			(uuid "8c54b521-6df3-4eeb-861d-7414aaa777f3")
+		)
+		(pin "L36"
+			(uuid "adf006c7-8d91-4c70-93a9-d1fa5f9eb582")
+		)
+		(pin "L38"
+			(uuid "af17c4fa-8e07-4df5-b6a2-2768a2ada723")
+		)
+		(pin "L42"
+			(uuid "8b3567a4-b21d-4b61-9fcd-338b4952d97a")
+		)
+		(pin "L44"
+			(uuid "8e3c3760-3b0e-4873-976c-4eb72687f0ba")
+		)
+		(pin "L46"
+			(uuid "3b4c7249-d7ec-4ea3-96db-644d5a6f446d")
+		)
+		(pin "L50"
+			(uuid "f5ed3e22-fb0f-48b8-add8-eff12a6abc5d")
+		)
+		(pin "L52"
+			(uuid "cb1f7c62-5191-4542-8445-12e1bef4b19e")
+		)
+		(pin "L54"
+			(uuid "e76254e1-7849-496f-a13e-3a8ad42595aa")
+		)
+		(pin "L58"
+			(uuid "e80fcdeb-0965-41d1-a045-eb4d1fa87ad7")
+		)
+		(pin "L25"
+			(uuid "9290bdc8-bc22-4016-a25a-e10aefd1df80")
+		)
+		(pin "L29"
+			(uuid "78b77b2c-87e4-430c-8c43-f512445c4e47")
+		)
+		(pin "L60"
+			(uuid "aecce5f6-1def-44dc-949c-583e43d37a0e")
+		)
+		(pin "R14"
+			(uuid "3f1cadd8-914b-473a-9d2c-12f05c3494d8")
+		)
+		(pin "R23"
+			(uuid "f5985959-8330-495f-ab36-eca04e01f659")
+		)
+		(pin "R24"
+			(uuid "8504bf3f-90ef-48b1-8b16-4f0f0863204b")
+		)
+		(pin "R25"
+			(uuid "42c15d8f-c5c3-4eaf-9ae6-ae4826261529")
+		)
+		(pin "R27"
+			(uuid "dc9a0a2a-c0ab-4a91-991f-73b562dc5d21")
+		)
+		(pin "R32"
+			(uuid "2da7be2a-fd10-4efa-8075-66b9fa3ce3a8")
+		)
+		(pin "R34"
+			(uuid "7e91532d-6b97-4a3c-b372-5436de302972")
+		)
+		(pin "R49"
+			(uuid "d73b5be7-670f-469a-922d-41aa3d2aea67")
+		)
+		(pin "R50"
+			(uuid "c8cae3ea-6f80-4e16-bfca-f92b3e8f320c")
+		)
+		(instances
+			(project "COOP128"
+				(path "/e0983c4e-43ea-43ee-ba25-ff284bc6a60c/a8633263-99cf-431b-bd65-951ff1788c57"
+					(reference "J30")
+					(unit 7)
 				)
 			)
 		)
@@ -5509,6 +6508,42 @@
 		)
 		(pin "R42"
 			(uuid "9e1e7ed9-9ffa-485d-ad81-e4ca6601a537")
+		)
+		(pin "L25"
+			(uuid "3e4b189f-86cd-4134-81f6-422b8aa64165")
+		)
+		(pin "L29"
+			(uuid "9907549c-6d4f-47d1-8593-b2ebda60df7f")
+		)
+		(pin "L60"
+			(uuid "63e38bb2-921c-4f4e-82ed-b458600892b2")
+		)
+		(pin "R14"
+			(uuid "71855c79-42e4-46ae-b8a6-61fb0076dd9d")
+		)
+		(pin "R23"
+			(uuid "e60d409c-8461-46bc-b494-0eebddfe5f18")
+		)
+		(pin "R24"
+			(uuid "d7490511-7fc8-48d0-9ddf-b530d300ba40")
+		)
+		(pin "R25"
+			(uuid "26bcb745-336e-4f1e-b5ff-d158a9c97515")
+		)
+		(pin "R27"
+			(uuid "56c526ff-49b2-417c-8be9-419f1d551d47")
+		)
+		(pin "R32"
+			(uuid "cb5ccc20-52e5-4313-a8fe-991c0b29be33")
+		)
+		(pin "R34"
+			(uuid "be4f68ea-010b-458d-a376-c161d1f5a418")
+		)
+		(pin "R49"
+			(uuid "edd31938-4f52-4861-87a8-0cb84f30cb4c")
+		)
+		(pin "R50"
+			(uuid "a4b1a657-50ff-4c8e-b088-3460a63ab9bb")
 		)
 		(instances
 			(project "COOP128"
@@ -6110,6 +7145,42 @@
 		(pin "L21"
 			(uuid "ed09a6bb-ed05-437e-bc84-1bbb7fb00293")
 		)
+		(pin "L25"
+			(uuid "539917f7-c494-4053-a4b6-fbd23bac8a97")
+		)
+		(pin "L29"
+			(uuid "efd31627-11b7-4dc1-86e8-9e460d8c0391")
+		)
+		(pin "L60"
+			(uuid "706c8403-a822-4fb4-8179-754afd1a7a33")
+		)
+		(pin "R14"
+			(uuid "24e04c17-41c4-4898-8cbc-f72ede347f2b")
+		)
+		(pin "R23"
+			(uuid "8d2beae7-aeaa-42c3-a2a8-5cbc97714671")
+		)
+		(pin "R24"
+			(uuid "79519a66-cacb-4c90-ba71-98a6135ad3dd")
+		)
+		(pin "R25"
+			(uuid "964ae1ca-765b-4e08-b224-d3d96b121639")
+		)
+		(pin "R27"
+			(uuid "0c044882-d45c-44b5-9d12-c170a3fe974c")
+		)
+		(pin "R32"
+			(uuid "fdafc913-82cb-4f35-92ca-7f69a91a0686")
+		)
+		(pin "R34"
+			(uuid "10f624aa-1979-4bc6-82ec-fad9fa6ef59c")
+		)
+		(pin "R49"
+			(uuid "3c472d21-e907-4cdb-86d6-0006900b45e5")
+		)
+		(pin "R50"
+			(uuid "03f3b2b7-9e92-4b0c-bb00-c06ad5055626")
+		)
 		(instances
 			(project "COOP128"
 				(path "/e0983c4e-43ea-43ee-ba25-ff284bc6a60c/a8633263-99cf-431b-bd65-951ff1788c57"
@@ -6476,6 +7547,42 @@
 		)
 		(pin "L20"
 			(uuid "57683289-4eb5-478d-bcea-ab96de861035")
+		)
+		(pin "L25"
+			(uuid "21fb4602-234f-4541-9485-96b0b252103c")
+		)
+		(pin "L29"
+			(uuid "a4686f21-8fde-4605-931c-7a9fa574ac50")
+		)
+		(pin "L60"
+			(uuid "9fd5fc85-a776-486b-803e-58313daf9a47")
+		)
+		(pin "R14"
+			(uuid "90a43963-5b9d-45a5-aaeb-e7ce6b50c78c")
+		)
+		(pin "R23"
+			(uuid "c55537b2-586e-452c-83f4-463a034c943d")
+		)
+		(pin "R24"
+			(uuid "6ec4eb6e-ca9e-4d88-962e-9cb71eda6282")
+		)
+		(pin "R25"
+			(uuid "5f6bf3ca-a2be-4305-bd82-0c37710bc7b8")
+		)
+		(pin "R27"
+			(uuid "ad09360e-59ce-46ba-b0c9-8d414fe9c4fa")
+		)
+		(pin "R32"
+			(uuid "ff8f7608-9951-40e5-b93d-0e499674f0cf")
+		)
+		(pin "R34"
+			(uuid "b5e92ae7-edd1-416d-891a-8ec41dea079a")
+		)
+		(pin "R49"
+			(uuid "482f34c2-5558-4e0e-b001-1aa6bc566be7")
+		)
+		(pin "R50"
+			(uuid "f5817afe-c52c-4c08-a8a1-01923b1630b6")
 		)
 		(instances
 			(project "COOP128"
@@ -7078,6 +8185,42 @@
 		)
 		(pin "R42"
 			(uuid "04d2fda8-3c01-4ace-94cc-782654239624")
+		)
+		(pin "L25"
+			(uuid "136e7e54-b0f5-40bc-be06-ec025328ac05")
+		)
+		(pin "L29"
+			(uuid "e11bb97b-64c0-411d-ac9d-ad1e05e9e5c6")
+		)
+		(pin "L60"
+			(uuid "de9dac3e-2ac5-42fe-8968-7da0572f12f7")
+		)
+		(pin "R14"
+			(uuid "982bea62-9dd4-4a0c-b711-3b168b5ffeeb")
+		)
+		(pin "R23"
+			(uuid "a453d925-3582-4daa-b204-dae3765533cf")
+		)
+		(pin "R24"
+			(uuid "4e2af536-770a-4253-aed4-da65fdea67f1")
+		)
+		(pin "R25"
+			(uuid "ef8af76d-edaa-469f-9853-d6939a8b52d1")
+		)
+		(pin "R27"
+			(uuid "785e5ccd-cf9c-41f0-9299-b9bff2603edb")
+		)
+		(pin "R32"
+			(uuid "00861578-0987-40f5-8170-2c6662d0bc0b")
+		)
+		(pin "R34"
+			(uuid "960a6398-c441-48ce-8bb3-df4f963846ca")
+		)
+		(pin "R49"
+			(uuid "0a955d02-36e3-4172-980b-8106f391c7b6")
+		)
+		(pin "R50"
+			(uuid "75fcf6e5-8f4c-416a-95d8-fc0be5176fb1")
 		)
 		(instances
 			(project "COOP128"
@@ -7683,6 +8826,42 @@
 		(pin "R42"
 			(uuid "40b0d0a1-24d1-4f62-906c-27c3273e1438")
 		)
+		(pin "L25"
+			(uuid "11751d57-1b6b-487e-9286-4e5797b3117b")
+		)
+		(pin "L29"
+			(uuid "2e908925-7c79-47cd-a42a-327e01e29b5d")
+		)
+		(pin "L60"
+			(uuid "7af6fbb8-40f1-473e-a88a-2111be6b79ab")
+		)
+		(pin "R14"
+			(uuid "2973195b-a335-48bd-8b1c-7ec3ec81999a")
+		)
+		(pin "R23"
+			(uuid "2ea425c8-b15c-4318-b5ad-5790efcda451")
+		)
+		(pin "R24"
+			(uuid "ab78b674-884d-4802-9347-c048ae8314e3")
+		)
+		(pin "R25"
+			(uuid "b036b5d4-c6b1-4ceb-b2f2-fb4afe1bb97f")
+		)
+		(pin "R27"
+			(uuid "fc5aed62-3337-4ae8-b13a-4b20bc645b37")
+		)
+		(pin "R32"
+			(uuid "f557b356-b98f-4c42-8609-a6cbe26684f4")
+		)
+		(pin "R34"
+			(uuid "ff89beb6-25f5-4054-9f93-ad4ed2a8ec25")
+		)
+		(pin "R49"
+			(uuid "75f96346-6358-4db6-93ea-818bddee0fb9")
+		)
+		(pin "R50"
+			(uuid "2a3da8c7-d903-4d1f-918e-966a2fa45937")
+		)
 		(instances
 			(project "COOP128"
 				(path "/e0983c4e-43ea-43ee-ba25-ff284bc6a60c/a8633263-99cf-431b-bd65-951ff1788c57"
@@ -8050,6 +9229,42 @@
 		(pin "L58"
 			(uuid "46415f33-fb51-4a2a-841f-e421edd53461")
 		)
+		(pin "L25"
+			(uuid "b3c14970-808a-4c7a-81eb-9b1a22ff249c")
+		)
+		(pin "L29"
+			(uuid "13d202fe-4236-48c1-a581-d3d66973c75f")
+		)
+		(pin "L60"
+			(uuid "de7e7613-b438-4e17-b906-15a57412a27e")
+		)
+		(pin "R14"
+			(uuid "eed42415-0adf-451d-9220-d6eeaeb986c8")
+		)
+		(pin "R23"
+			(uuid "e42f8fea-f97f-4a0c-af1e-989a0155fddd")
+		)
+		(pin "R24"
+			(uuid "2fd71c58-dfdd-45ca-a806-1a1079cb5fa5")
+		)
+		(pin "R25"
+			(uuid "60c8e3e8-5733-4384-9090-2a11da229a6e")
+		)
+		(pin "R27"
+			(uuid "0a74c61f-007a-430d-8e4b-550deb45d244")
+		)
+		(pin "R32"
+			(uuid "539283aa-b943-4fb1-9d5e-cfbf31af64b6")
+		)
+		(pin "R34"
+			(uuid "f216f30e-bec6-4341-a1c8-2e30a9cae674")
+		)
+		(pin "R49"
+			(uuid "b61cd88a-b438-4276-b0f6-3a5ed4d092de")
+		)
+		(pin "R50"
+			(uuid "a4914190-8cf9-4215-986a-3d52a2887160")
+		)
 		(instances
 			(project "COOP128"
 				(path "/e0983c4e-43ea-43ee-ba25-ff284bc6a60c/a8633263-99cf-431b-bd65-951ff1788c57"
@@ -8137,360 +9352,5 @@
 				)
 			)
 		)
-	)
-	(wire
-		(pts
-			(xy 60.96 43.18) (xy 45.72 43.18)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "55dd3ad7-f18d-48c0-b93e-a5a8039bfa36")
-	)
-	(wire
-		(pts
-			(xy 45.72 43.18) (xy 30.48 43.18)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "844ff4b9-1b3b-4b6d-b2f7-ca6666371b6c")
-	)
-	(junction
-		(at 60.96 43.18)
-		(diameter 0)
-		(color 0 0 0 0)
-		(uuid "7c410910-345b-46c4-ac4d-82cadc4185ac")
-	)
-	(junction
-		(at 45.72 43.18)
-		(diameter 0)
-		(color 0 0 0 0)
-		(uuid "c9bb9645-ec73-4467-b8f9-cced83f697ec")
-	)
-	(symbol
-		(lib_id "Device:C")
-		(at 45.72 46.99 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "6cf3d212-8d1d-41db-a125-77b2ea8dcf21")
-		(property "Reference" "C22"
-			(at 50.72 45.72 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "100nF"
-			(at 51.92 48.26 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Capacitor_SMD:C_0805_2012Metric_Pad1.18x1.45mm_HandSolder"
-			(at 45.72 46.99 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 45.72 46.99 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Capacitor, X7R or X5R"
-			(at 45.72 46.99 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "a533ad06-3748-4447-b9a3-6a0d18a08055")
-		)
-		(pin "2"
-			(uuid "e2185105-2a15-4db1-a459-39ae78157a75")
-		)
-		(instances
-			(project "COOP128"
-				(path "/e0983c4e-43ea-43ee-ba25-ff284bc6a60c/a8633263-99cf-431b-bd65-951ff1788c57"
-					(reference "C22")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "power:GND")
-		(at 45.72 50.8 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "016af592-f228-457f-83e8-d41d95f3f8b6")
-		(property "Reference" "#PWR01201"
-			(at 45.72 57.15 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "GND"
-			(at 45.72 55.88 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" ""
-			(at 45.72 50.8 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 45.72 50.8 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Power symbol creates a global label with name \"GND\""
-			(at 45.72 50.8 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "530e192c-1f86-4ce2-91a3-90b419a4f06b")
-		)
-		(instances
-			(project "COOP128"
-				(path "/e0983c4e-43ea-43ee-ba25-ff284bc6a60c/a8633263-99cf-431b-bd65-951ff1788c57"
-					(reference "#PWR01201")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "Device:C")
-		(at 30.48 46.99 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "2087c112-bf37-4c2b-a34e-fd8421f70094")
-		(property "Reference" "C23"
-			(at 35.48 45.72 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "10uF"
-			(at 36.08 48.26 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Capacitor_SMD:C_0805_2012Metric_Pad1.18x1.45mm_HandSolder"
-			(at 30.48 46.99 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 30.48 46.99 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Capacitor, X7R or X5R"
-			(at 30.48 46.99 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "e0494a17-c5a4-4037-a8da-23abd629f13a")
-		)
-		(pin "2"
-			(uuid "b2873027-6d9a-4f03-8328-1349800469bb")
-		)
-		(instances
-			(project "COOP128"
-				(path "/e0983c4e-43ea-43ee-ba25-ff284bc6a60c/a8633263-99cf-431b-bd65-951ff1788c57"
-					(reference "C23")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "power:GND")
-		(at 30.48 50.8 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "3e38c372-278e-49d0-bc13-0961d6454135")
-		(property "Reference" "#PWR01202"
-			(at 30.48 57.15 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "GND"
-			(at 30.48 55.88 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" ""
-			(at 30.48 50.8 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 30.48 50.8 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Power symbol creates a global label with name \"GND\""
-			(at 30.48 50.8 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "a4abcdc4-c1d9-4d4c-b4d6-93449d848e85")
-		)
-		(instances
-			(project "COOP128"
-				(path "/e0983c4e-43ea-43ee-ba25-ff284bc6a60c/a8633263-99cf-431b-bd65-951ff1788c57"
-					(reference "#PWR01202")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(text "C22 and C23 go beside TT_CON1 and TT_CON2."
-		(exclude_from_sim no)
-		(at 25.4 71.12 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "82fe0306-1ebe-461d-83dd-c5fb83e68aaa")
 	)
 )

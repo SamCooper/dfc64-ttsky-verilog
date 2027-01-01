@@ -2230,6 +2230,17 @@
 			(embedded_fonts no)
 		)
 	)
+	(text "J15: remove the jumper when the Tang's USB is connected.\nDon't solder JP2."
+		(exclude_from_sim no)
+		(at 180.34 71.12 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "e0e60c6b-5521-4a67-b995-3b4be7e66e4e")
+	)
 	(junction
 		(at 210.82 86.36)
 		(diameter 0)
