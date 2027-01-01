@@ -11,3 +11,20 @@
    (constraint clearance (min 0.16mm) (opt 0.16mm) (max 0.2mm))
    (condition "A.Type == 'Pad' && A.memberOfFootprint('TinyTapeout:TT_HRS_CARRIER_REV*')")
 )
+
+# USB-C power socket (GCT USB4105): its pads are 0.2 mm apart, and its GND pads are 0.194 mm from the locating holes.
+# Ground fills are left out, so they keep their normal clearance.
+(rule "USB-C socket area"
+   (constraint clearance (min 0.2mm))
+   (condition "A.intersectsCourtyard('Connector_USB:USB_C_Receptacle_GCT_USB4105*') && A.Layer == 'F.Cu' && A.Type != 'Zone' && B.Type != 'Zone'")
+)
+
+(rule "USB-C socket pads"
+   (constraint clearance (min 0.2mm))
+   (condition "A.Type == 'Pad' && A.memberOfFootprint('Connector_USB:USB_C_Receptacle_GCT_USB4105*') && B.Type != 'Zone'")
+)
+
+(rule "USB-C socket locating holes"
+   (constraint hole_clearance (min 0.19mm))
+   (condition "A.memberOfFootprint('Connector_USB:USB_C_Receptacle_GCT_USB4105*') && B.memberOfFootprint('Connector_USB:USB_C_Receptacle_GCT_USB4105*')")
+)

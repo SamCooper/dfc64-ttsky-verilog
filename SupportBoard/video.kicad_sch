@@ -1017,7 +1017,7 @@
 			)
 			(embedded_fonts no)
 		)
-		(symbol "Connector:Mini-DIN-6"
+		(symbol "COOP128:Mini-DIN-6_Shielded"
 			(pin_names
 				(offset 1.016)
 			)
@@ -1036,7 +1036,7 @@
 					)
 				)
 			)
-			(property "Value" "Mini-DIN-6"
+			(property "Value" "Mini-DIN-6_Shielded"
 				(at 0 -6.35 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -1057,7 +1057,7 @@
 					)
 				)
 			)
-			(property "Datasheet" "http://service.powerdynamics.com/ec/Catalog17/Section%2011.pdf"
+			(property "Datasheet" "${KIPRJMOD}/../docs/ref/md-sm.pdf"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -1068,7 +1068,7 @@
 					)
 				)
 			)
-			(property "Description" "6-pin Mini-DIN connector"
+			(property "Description" "6-pin mini-DIN socket with shield tabs (PS/2)"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -1090,7 +1090,7 @@
 					)
 				)
 			)
-			(property "ki_fp_filters" "MINI?DIN*"
+			(property "ki_fp_filters" "MiniDIN?6*"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -1101,7 +1101,7 @@
 					)
 				)
 			)
-			(symbol "Mini-DIN-6_0_1"
+			(symbol "Mini-DIN-6_Shielded_0_1"
 				(polyline
 					(pts
 						(xy -4.318 -2.54) (xy -3.048 -2.54) (xy -3.048 -4.064)
@@ -1324,7 +1324,7 @@
 					)
 				)
 			)
-			(symbol "Mini-DIN-6_1_1"
+			(symbol "Mini-DIN-6_Shielded_1_1"
 				(pin passive line
 					(at 7.62 -2.54 180)
 					(length 2.54)
@@ -1426,6 +1426,24 @@
 						)
 					)
 					(number "6"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at 0 -7.62 90)
+					(length 2.54)
+					(name ""
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "SH"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -12553,8 +12571,18 @@
 			)
 		)
 	)
+	(wire
+		(pts
+			(xy 83.82 187.96) (xy 83.82 190.5)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "5b079e6f-c3dd-4f54-b13b-c4d79b339a55")
+	)
 	(symbol
-		(lib_id "Connector:Mini-DIN-6")
+		(lib_id "COOP128:Mini-DIN-6_Shielded")
 		(at 83.82 180.34 0)
 		(unit 1)
 		(body_style 1)
@@ -12574,7 +12602,7 @@
 				)
 			)
 		)
-		(property "Value" "Mini-DIN-6"
+		(property "Value" "MD-60SM"
 			(at 83.8377 172.72 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12595,7 +12623,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "http://service.powerdynamics.com/ec/Catalog17/Section%2011.pdf"
+		(property "Datasheet" "${KIPRJMOD}/../docs/ref/md-sm.pdf"
 			(at 83.82 180.34 0)
 			(hide yes)
 			(show_name no)
@@ -12606,7 +12634,7 @@
 				)
 			)
 		)
-		(property "Description" "6-pin Mini-DIN connector"
+		(property "Description" "6-pin mini-DIN socket with shield tabs (PS/2)"
 			(at 83.82 180.34 0)
 			(hide yes)
 			(show_name no)
@@ -12635,10 +12663,91 @@
 		(pin "4"
 			(uuid "5e3bc609-7dbd-4f7b-930b-4529535d9be5")
 		)
+		(pin "SH"
+			(uuid "5e85b037-9422-4e60-a9bb-da01af6d5663")
+		)
 		(instances
 			(project "COOP128"
 				(path "/e0983c4e-43ea-43ee-ba25-ff284bc6a60c/25eba60a-e5ef-4d7f-8960-c786b36f94bd"
 					(reference "J22")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 83.82 190.5 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "baf3e125-020c-440e-a2ff-ba408e24de6f")
+		(property "Reference" "#PWR1300"
+			(at 83.82 196.85 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 83.82 195.58 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 83.82 190.5 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 83.82 190.5 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
+			(at 83.82 190.5 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "2f8c4467-7a9b-46ac-8a3d-53c0fa99623d")
+		)
+		(instances
+			(project "COOP128"
+				(path "/e0983c4e-43ea-43ee-ba25-ff284bc6a60c/25eba60a-e5ef-4d7f-8960-c786b36f94bd"
+					(reference "#PWR1300")
 					(unit 1)
 				)
 			)
